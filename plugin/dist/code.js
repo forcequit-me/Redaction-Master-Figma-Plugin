@@ -23,7 +23,7 @@
     }
   }
   function applyPartialRedaction(textNode, preset, textRange) {
-    const { style } = preset;
+    const { style, textMode } = preset;
     const bbox = getTextRangeBoundingBox(textNode, textRange.start, textRange.end);
     if (!bbox) {
       applyHiddenMode(textNode, style);
@@ -31,7 +31,44 @@
     }
     const rect = figma.createRectangle();
     const { padding } = style;
-    rect.resize(bbox.width + padding.left + padding.right, bbox.height + padding.top + padding.bottom);
+    let fontSize = 12;
+    let lineHeight = 14;
+    if (textNode.fontSize !== figma.mixed) {
+      fontSize = textNode.fontSize;
+    }
+    if (textNode.textAutoResize === "WIDTH_AND_HEIGHT" && !textNode.characters.includes("\n")) {
+      lineHeight = textNode.height;
+    } else if (textNode.lineHeight !== figma.mixed) {
+      const lh = textNode.lineHeight;
+      if (lh.unit === "PIXELS") {
+        lineHeight = lh.value;
+      } else if (lh.unit === "PERCENT") {
+        lineHeight = fontSize * (lh.value / 100);
+      } else {
+        lineHeight = fontSize * 1.2;
+      }
+    } else {
+      const startCharIndex = textRange.start;
+      const segments = textNode.getStyledTextSegments(["fontSize", "lineHeight"], startCharIndex, startCharIndex + 1);
+      if (segments.length > 0) {
+        const s = segments[0];
+        if (typeof s.fontSize === "number") {
+          fontSize = s.fontSize;
+        }
+        if (s.lineHeight && typeof s.lineHeight === "object" && s.lineHeight.unit !== "AUTO") {
+          if (s.lineHeight.unit === "PIXELS") {
+            lineHeight = s.lineHeight.value;
+          } else if (s.lineHeight.unit === "PERCENT") {
+            lineHeight = fontSize * (s.lineHeight.value / 100);
+          }
+        } else {
+          lineHeight = fontSize * 1.2;
+        }
+      }
+    }
+    const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
+    const clampedHeight = Math.max(0.01, lineHeight + padding.top + padding.bottom);
+    rect.resize(clampedWidth, clampedHeight);
     rect.x = bbox.x - padding.left;
     rect.y = bbox.y - padding.top;
     rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
@@ -51,12 +88,30 @@
     if (style.strokeWeight && style.strokeColor) {
       rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
       rect.strokeWeight = style.strokeWeight;
+      rect.strokeAlign = style.strokeAlign || "CENTER";
+      if (style.strokeJoin)
+        rect.strokeJoin = style.strokeJoin;
+      if (style.strokeCap)
+        rect.strokeCap = style.strokeCap;
+      if (style.dashPattern)
+        rect.dashPattern = style.dashPattern;
     }
     const parent = textNode.parent;
     if (parent) {
       const index = parent.children.indexOf(textNode);
       if (index !== -1) {
-        parent.insertChild(index + 1, rect);
+        if (textMode === "negative") {
+          parent.insertChild(index, rect);
+          if (style.textColor) {
+            textNode.setRangeFills(textRange.start, textRange.end, [{
+              type: "SOLID",
+              color: style.textColor,
+              opacity: style.textOpacity || 1
+            }]);
+          }
+        } else {
+          parent.insertChild(index + 1, rect);
+        }
       } else {
         parent.appendChild(rect);
       }
@@ -179,8 +234,45 @@
   function createRedactionRect(textNode, style) {
     const { x, y, width, height } = textNode;
     const { padding } = style;
+    const clampedWidth = Math.max(0.01, width + padding.left + padding.right);
+    const clampedHeight = Math.max(0.01, height + padding.top + padding.bottom);
+    if (style.randomness && style.randomness > 0) {
+      const vector = figma.createVector();
+      const variance = (val) => (Math.random() - 0.5) * val * (style.randomness / 100);
+      const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1;
+      const p1 = { x: 0 + variance(maxJitter), y: 0 + variance(maxJitter) };
+      const p2 = { x: clampedWidth + variance(maxJitter), y: 0 + variance(maxJitter) };
+      const p3 = { x: clampedWidth + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
+      const p4 = { x: 0 + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
+      const pathData = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y} L ${p3.x} ${p3.y} L ${p4.x} ${p4.y} Z`;
+      vector.vectorPaths = [{
+        windingRule: "NONZERO",
+        data: pathData
+      }];
+      vector.x = x - padding.left;
+      vector.y = y - padding.top;
+      vector.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
+      if (style.cornerRadius) {
+        vector.cornerRadius = style.cornerRadius;
+      }
+      if (style.strokeWeight && style.strokeColor) {
+        vector.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+        vector.strokeWeight = style.strokeWeight;
+        vector.strokeAlign = style.strokeAlign || "CENTER";
+        if (style.strokeJoin)
+          vector.strokeJoin = style.strokeJoin;
+        if (style.strokeCap)
+          vector.strokeCap = style.strokeCap;
+        if (style.dashPattern)
+          vector.dashPattern = style.dashPattern;
+      }
+      if (style.randomness) {
+        vector.rotation = (Math.random() - 0.5) * (style.randomness / 2);
+      }
+      return vector;
+    }
     const rect = figma.createRectangle();
-    rect.resize(width + padding.left + padding.right, height + padding.top + padding.bottom);
+    rect.resize(clampedWidth, clampedHeight);
     rect.x = x - padding.left;
     rect.y = y - padding.top;
     rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
@@ -188,6 +280,9 @@
     if (style.rotationVariance) {
       const rotation = (Math.random() - 0.5) * 2 * style.rotationVariance;
       rect.rotation = rotation;
+    }
+    if (style.randomness) {
+      rect.rotation = (Math.random() - 0.5) * (style.randomness / 2);
     }
     if (style.heightVariance) {
       const heightVariation = (Math.random() - 0.5) * 2 * style.heightVariance;
@@ -200,6 +295,13 @@
     if (style.strokeWeight && style.strokeColor) {
       rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
       rect.strokeWeight = style.strokeWeight;
+      rect.strokeAlign = style.strokeAlign || "CENTER";
+      if (style.strokeJoin)
+        rect.strokeJoin = style.strokeJoin;
+      if (style.strokeCap)
+        rect.strokeCap = style.strokeCap;
+      if (style.dashPattern)
+        rect.dashPattern = style.dashPattern;
     }
     return rect;
   }
@@ -267,7 +369,7 @@
   ];
 
   // code.ts
-  figma.showUI(__html__, { width: 300, height: 320 });
+  figma.showUI(__html__, { width: 300, height: 700 });
   function updateUI() {
     const selection = figma.currentPage.selection;
     if (selection.length === 0) {
@@ -299,6 +401,38 @@
         }
         if (options.opacity !== void 0) {
           preset.style.fillOpacity = options.opacity;
+        }
+        if (options.cornerRadius !== void 0) {
+          preset.style.cornerRadius = options.cornerRadius;
+        }
+        if (options.padding !== void 0) {
+          const p = options.padding;
+          preset.style.padding = { top: p, right: p, bottom: p, left: p };
+        }
+        if (options.stroke && options.stroke.enabled) {
+          const hex = options.stroke.color;
+          const r = parseInt(hex.substr(1, 2), 16) / 255;
+          const g = parseInt(hex.substr(3, 2), 16) / 255;
+          const b = parseInt(hex.substr(5, 2), 16) / 255;
+          preset.style.strokeColor = { r, g, b };
+          preset.style.strokeWeight = options.stroke.width;
+          preset.style.strokeAlign = options.stroke.align;
+          preset.style.strokeJoin = options.stroke.join;
+          preset.style.strokeCap = options.stroke.cap;
+          if (options.stroke.dashes) {
+            const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
+            if (dashes.length > 0) {
+              preset.style.dashPattern = dashes;
+            }
+          }
+        } else {
+          if (options.stroke && options.stroke.enabled === false) {
+            delete preset.style.strokeWeight;
+            delete preset.style.strokeColor;
+          }
+        }
+        if (options.randomness !== void 0 && presetId.includes("marker")) {
+          preset.style.randomness = options.randomness;
         }
       }
       const selection = figma.currentPage.selection;

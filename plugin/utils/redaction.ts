@@ -38,7 +38,7 @@ function applyPartialRedaction(
   preset: RedactionPreset,
   textRange: { start: number; end: number }
 ): void {
-  const { style } = preset;
+  const { style, textMode } = preset;
   const bbox = getTextRangeBoundingBox(textNode, textRange.start, textRange.end);
   
   if (!bbox) {
@@ -49,12 +49,67 @@ function applyPartialRedaction(
   const rect = figma.createRectangle();
   const { padding } = style;
   
+  // Get font size and line height for vertical centering
+  let fontSize = 12; // Default
+  let lineHeight = 14; // Default
+  
+  // Try to use node-level metrics first for consistency across the whole node
+  if (textNode.fontSize !== figma.mixed) {
+      fontSize = textNode.fontSize;
+  }
+  
+  // Improved calculation: Use textNode.height as authoritative source for single lines
+  // This avoids "Auto" line height estimation errors (1.2x) that cause descender clipping
+  // 'WIDTH_AND_HEIGHT' means it grows with text (no wrapping), so checks for newlines to ensure single line
+  if (textNode.textAutoResize === 'WIDTH_AND_HEIGHT' && !textNode.characters.includes('\n')) {
+      lineHeight = textNode.height;
+  } 
+  else if (textNode.lineHeight !== figma.mixed) {
+      const lh = textNode.lineHeight;
+       if (lh.unit === 'PIXELS') {
+         lineHeight = lh.value;
+       } else if (lh.unit === 'PERCENT') {
+         lineHeight = fontSize * (lh.value / 100);
+       } else {
+         // Auto
+         lineHeight = fontSize * 1.2;
+       }
+  } else {
+      // Fallback to segment lookup if mixed
+      const startCharIndex = textRange.start;
+      const segments = textNode.getStyledTextSegments(['fontSize', 'lineHeight'], startCharIndex, startCharIndex + 1);
+      
+      if (segments.length > 0) {
+        const s = segments[0];
+        if (typeof s.fontSize === 'number') {
+          fontSize = s.fontSize;
+        }
+        
+        if (s.lineHeight && typeof s.lineHeight === 'object' && s.lineHeight.unit !== 'AUTO') {
+           if (s.lineHeight.unit === 'PIXELS') {
+             lineHeight = s.lineHeight.value;
+           } else if (s.lineHeight.unit === 'PERCENT') {
+             lineHeight = fontSize * (s.lineHeight.value / 100);
+           }
+        } else {
+           // Auto line height is roughly 1.2 * fontSize
+           lineHeight = fontSize * 1.2;
+        }
+      }
+  }
+
+  // Calculate dimensions and position
+  // Use lineHeight as base height to ensure descenders are covered and match full selection behavior
   const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
-  const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
+  const clampedHeight = Math.max(0.01, lineHeight + padding.top + padding.bottom);
 
   rect.resize(clampedWidth, clampedHeight);
   rect.x = bbox.x - padding.left;
+  
+  // Align to top of text node (bbox.y) minus padding, matching createRedactionRect behavior
+  // This coupled with height = lineHeight + padding ensures centered coverage of the line
   rect.y = bbox.y - padding.top;
+  
   rect.fills = [{ type: 'SOLID', color: style.fillColor, opacity: style.fillOpacity }];
   rect.cornerRadius = style.cornerRadius;
   
@@ -86,7 +141,22 @@ function applyPartialRedaction(
   if (parent) {
     const index = parent.children.indexOf(textNode);
     if (index !== -1) {
-      parent.insertChild(index + 1, rect);
+      if (textMode === 'negative') {
+        // For negative mode, place behind text (at current index)
+        parent.insertChild(index, rect);
+        
+        // And change text color to white (or specified textColor)
+        if (style.textColor) {
+          textNode.setRangeFills(textRange.start, textRange.end, [{
+            type: 'SOLID',
+            color: style.textColor,
+            opacity: style.textOpacity || 1
+          }]);
+        }
+      } else {
+        // For hidden/visible mode, place in front (index + 1)
+        parent.insertChild(index + 1, rect);
+      }
     } else {
       parent.appendChild(rect);
     }
