@@ -1,0 +1,257 @@
+<h2 style="font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; margin: 0 0 16px 0; color: #333;">
+  Redaction Master
+</h2>
+
+<div style="margin-bottom: 16px;">
+  <label style="display: block; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px; font-family: Inter, sans-serif;">
+    Redaction Style
+  </label>
+  <select id="presetSelect" style="width: 100%; padding: 8px 10px; border: 1px solid #E0E0E0; border-radius: 6px; font-size: 13px; font-family: Inter, sans-serif; background: white;">
+  </select>
+</div>
+
+<div style="margin-bottom: 16px;">
+  <label style="display: block; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px; font-family: Inter, sans-serif;">
+    Appearance
+  </label>
+  
+  <!-- Opacity -->
+  <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
+    <div style="flex: 0 0 auto;">
+      <input type="color" id="colorPicker" value="#000000" style="width: 40px; height: 32px; padding: 0; border: 1px solid #E0E0E0; border-radius: 4px; cursor: pointer;">
+    </div>
+    <div style="flex: 1;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+        <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Opacity</label>
+        <span id="opacityValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">100%</span>
+      </div>
+      <input type="range" id="opacitySlider" min="0" max="100" value="100" style="width: 100%; cursor: pointer;">
+    </div>
+  </div>
+
+  <!-- Corner Radius -->
+  <div style="margin-bottom: 12px;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Corner Radius</label>
+      <span id="cornerRadiusValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0</span>
+    </div>
+    <input type="range" id="cornerRadiusSlider" min="0" max="100" value="0" style="width: 100%; cursor: pointer;">
+  </div>
+
+  <!-- Padding -->
+  <div style="margin-bottom: 12px;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Padding</label>
+      <span id="paddingValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0</span>
+    </div>
+    <input type="range" id="paddingSlider" min="-20" max="100" value="0" style="width: 100%; cursor: pointer;">
+  </div>
+
+  <!-- Randomness -->
+  <div style="margin-bottom: 12px;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Randomness</label>
+      <span id="randomnessValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0%</span>
+    </div>
+    <input type="range" id="randomnessSlider" min="0" max="100" value="0" style="width: 100%; cursor: pointer;">
+  </div>
+</div>
+
+<div style="margin-bottom: 16px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+    <label style="font-size: 12px; font-weight: 600; color: #333; font-family: Inter, sans-serif;">Stroke</label>
+    <input type="checkbox" id="strokeEnabled" style="cursor: pointer;">
+  </div>
+  
+  <div id="strokeControls" style="display: none; padding-left: 8px; border-left: 2px solid #F0F0F0;">
+    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+      <div style="flex: 0 0 auto;">
+        <input type="color" id="strokeColorPicker" value="#FF0000" style="width: 32px; height: 32px; padding: 0; border: 1px solid #E0E0E0; border-radius: 4px; cursor: pointer;">
+      </div>
+      <div style="flex: 1;">
+         <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Width</label>
+         <input type="number" id="strokeWidth" value="1" min="1" max="100" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px;">
+      </div>
+    </div>
+    <div>
+      <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Align</label>
+      <select id="strokeAlign" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+        <option value="CENTER">Center</option>
+        <option value="INSIDE">Inside</option>
+        <option value="OUTSIDE">Outside</option>
+      </select>
+    </div>
+    
+    <!-- Advanced Stroke Settings -->
+    <div style="display: flex; gap: 8px; margin-top: 8px;">
+      <div style="flex: 1;">
+        <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Join</label>
+        <select id="strokeJoin" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+          <option value="MITER">Miter</option>
+          <option value="BEVEL">Bevel</option>
+          <option value="ROUND">Round</option>
+        </select>
+      </div>
+      <div style="flex: 1;">
+        <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Cap</label>
+        <select id="strokeCap" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+          <option value="NONE">None</option>
+          <option value="ROUND">Round</option>
+          <option value="SQUARE">Square</option>
+        </select>
+      </div>
+    </div>
+    
+    <div style="margin-top: 8px;">
+      <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Dashes (e.g. 4, 4)</label>
+      <input type="text" id="dashPattern" placeholder="10, 5" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px;">
+    </div>
+  </div>
+</div>
+
+
+
+<div id="info" style="margin-bottom: 16px; color: #666; font-size: 13px; font-family: Inter, sans-serif;">
+  Select text nodes to redact
+</div>
+
+<button id="redactBtn" style="width: 100%; padding: 10px 16px; background: #18A0FB; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: Inter, sans-serif; margin-bottom: 8px;">
+  Redact Selection
+</button>
+
+<button id="closeBtn" style="width: 100%; padding: 8px 16px; background: #E0E0E0; color: #333; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: Inter, sans-serif;">
+  Close
+</button>
+
+<script>
+const presets = [
+  { id: 'marker-black', name: 'Marker Redaction' },
+  { id: 'pdf-bar', name: 'PDF Black Bar' },
+  { id: 'label-negative', name: 'Label Block (Negative)' }
+];
+
+const patterns = {
+  email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+  phone: /\+?[\d\s\-\(\)]{10,}/g,
+  ssn: /\b\d{3}[-.]?\d{2}[-.]?\d{4}\b/g
+};
+
+const presetSelect = document.getElementById('presetSelect');
+const colorPicker = document.getElementById('colorPicker');
+const opacitySlider = document.getElementById('opacitySlider');
+const opacityValue = document.getElementById('opacityValue');
+
+// New controls
+const cornerRadiusSlider = document.getElementById('cornerRadiusSlider');
+const cornerRadiusValue = document.getElementById('cornerRadiusValue');
+const paddingSlider = document.getElementById('paddingSlider');
+const paddingValue = document.getElementById('paddingValue');
+
+const randomnessSlider = document.getElementById('randomnessSlider');
+const randomnessValue = document.getElementById('randomnessValue');
+
+const strokeEnabled = document.getElementById('strokeEnabled');
+const strokeControls = document.getElementById('strokeControls');
+const strokeColorPicker = document.getElementById('strokeColorPicker');
+const strokeWidth = document.getElementById('strokeWidth');
+const strokeAlign = document.getElementById('strokeAlign');
+
+const strokeJoin = document.getElementById('strokeJoin');
+const strokeCap = document.getElementById('strokeCap');
+const dashPattern = document.getElementById('dashPattern');
+
+const redactBtn = document.getElementById('redactBtn');
+const closeBtn = document.getElementById('closeBtn');
+const info = document.getElementById('info');
+
+const updateOpacityDisplay = () => {
+  opacityValue.textContent = `${opacitySlider.value}%`;
+};
+
+const updateCornerRadiusDisplay = () => {
+  cornerRadiusValue.textContent = cornerRadiusSlider.value;
+};
+
+const updatePaddingDisplay = () => {
+  paddingValue.textContent = paddingSlider.value;
+};
+
+const updateRandomnessDisplay = () => {
+  randomnessValue.textContent = `${randomnessSlider.value}%`;
+};
+
+const toggleStrokeControls = () => {
+  strokeControls.style.display = strokeEnabled.checked ? 'block' : 'none';
+};
+
+opacitySlider.oninput = updateOpacityDisplay;
+cornerRadiusSlider.oninput = updateCornerRadiusDisplay;
+paddingSlider.oninput = updatePaddingDisplay;
+randomnessSlider.oninput = updateRandomnessDisplay;
+strokeEnabled.onchange = toggleStrokeControls;
+
+presets.forEach(preset => {
+  const option = document.createElement('option');
+  option.value = preset.id;
+  option.textContent = preset.name;
+  presetSelect.appendChild(option);
+});
+
+// Update controls when a preset is selected (optional: could load preset defaults)
+presetSelect.onchange = () => {
+  // Logic to load default color/opacity for preset if desired
+  // For now we just stick to current values unless we want to map presets
+};
+
+redactBtn.onclick = () => {
+    const colorHex = colorPicker.value;
+    const opacity = parseInt(opacitySlider.value) / 100;
+    
+    // Convert hex to RGB
+    const r = parseInt(colorHex.substr(1, 2), 16) / 255;
+    const g = parseInt(colorHex.substr(3, 2), 16) / 255;
+    const b = parseInt(colorHex.substr(5, 2), 16) / 255;
+    
+    const strokeOptions = strokeEnabled.checked ? {
+      enabled: true,
+      color: strokeColorPicker.value,
+      width: parseInt(strokeWidth.value),
+      align: strokeAlign.value,
+      join: strokeJoin.value,
+      cap: strokeCap.value,
+      dashes: dashPattern.value
+    } : undefined;
+
+    parent.postMessage({ 
+      pluginMessage: { 
+        type: 'redact', 
+        presetId: presetSelect.value,
+        options: {
+          color: { r, g, b },
+          opacity: opacity,
+          cornerRadius: parseInt(cornerRadiusSlider.value),
+          padding: parseInt(paddingSlider.value),
+          stroke: strokeOptions,
+          randomness: parseInt(randomnessSlider.value)
+        }
+      } 
+    }, '*');
+};
+
+closeBtn.onclick = () => {
+  parent.postMessage({ pluginMessage: { type: 'close-plugin' } }, '*');
+};
+
+redactBtn.disabled = true;
+
+window.onmessage = event => {
+  const msg = event.data.pluginMessage;
+  if (!msg) return;
+
+  if (msg.type === 'update-info') {
+    info.textContent = msg.text;
+    redactBtn.disabled = !msg.canRedact;
+  }
+};
+
+</script>

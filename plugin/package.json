@@ -1,0 +1,14 @@
+{
+  "name": "redaction-master",
+  "version": "1.0.0",
+  "description": "Figma plugin for text redaction with multiple styles",
+  "scripts": {
+    "build": "esbuild code.ts --bundle --outfile=dist/code.js && esbuild ui.js --bundle --outfile=dist/ui.js",
+    "watch": "esbuild code.ts --bundle --outfile=dist/code.js --watch & esbuild ui.js --bundle --outfile=dist/ui.js --watch"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.96.0",
+    "esbuild": "^0.19.12",
+    "typescript": "^5.3.3"
+  }
+}
