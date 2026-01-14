@@ -66,11 +66,13 @@
         }
       }
     }
+    const contentHeight = Math.max(bbox.height, lineHeight);
     const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
-    const clampedHeight = Math.max(0.01, lineHeight + padding.top + padding.bottom);
+    const clampedHeight = Math.max(0.01, contentHeight + padding.top + padding.bottom);
     rect.resize(clampedWidth, clampedHeight);
     rect.x = bbox.x - padding.left;
-    rect.y = bbox.y - padding.top;
+    const verticalCorrection = (contentHeight - bbox.height) / 2;
+    rect.y = bbox.y - padding.top - verticalCorrection;
     rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
     rect.cornerRadius = style.cornerRadius;
     if (style.rotationVariance) {
@@ -122,72 +124,115 @@
     if (selectedText.length === 0) {
       return null;
     }
-    let minX = textNode.width;
-    let minY = textNode.height;
-    let maxX = 0;
-    let maxY = 0;
-    for (let i = start; i < end; i++) {
-      const charBbox = getCharacterBoundingBox(textNode, i);
-      if (charBbox) {
-        minX = Math.min(minX, charBbox.x);
-        minY = Math.min(minY, charBbox.y);
-        maxX = Math.max(maxX, charBbox.x + charBbox.width);
-        maxY = Math.max(maxY, charBbox.y + charBbox.height);
+    const tempNode = textNode.clone();
+    tempNode.visible = false;
+    const parent = textNode.parent;
+    if (parent) {
+      try {
+        parent.appendChild(tempNode);
+      } catch (err) {
+        console.warn("Could not append temp node for measurement", err);
       }
     }
-    if (minX > maxX || minY > maxY) {
-      return null;
+    const measureNode = textNode.clone();
+    measureNode.visible = false;
+    measureNode.textAutoResize = "WIDTH_AND_HEIGHT";
+    if (parent) {
+      try {
+        parent.appendChild(measureNode);
+      } catch (err) {
+      }
     }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    try {
+      const fullText = textNode.characters;
+      let lineStartIndex = 0;
+      tempNode.characters = fullText.substring(0, start);
+      let currentHeight = tempNode.height;
+      if (start === 0 || tempNode.characters.length === 0) {
+        if (start === 0 && fullText.length > 0) {
+          currentHeight = 0;
+        } else {
+          currentHeight = 0;
+        }
+      }
+      if (start > 0) {
+        const scanLimit = Math.max(0, start - 500);
+        const hAtStart = tempNode.height;
+        if (fullText[start - 1] === "\n") {
+          lineStartIndex = start;
+        } else {
+          for (let i = start - 1; i >= scanLimit; i--) {
+            const char = fullText[i];
+            if (char === "\n") {
+              lineStartIndex = i + 1;
+              break;
+            }
+            tempNode.characters = fullText.substring(0, i);
+            if (tempNode.height < hAtStart - 0.1) {
+              lineStartIndex = i;
+              break;
+            }
+          }
+        }
+      }
+      for (let i = start; i < end; i++) {
+        const char = fullText[i];
+        if (char === "\n") {
+          lineStartIndex = i + 1;
+          continue;
+        }
+        const textUpToNext = fullText.substring(0, i + 1);
+        tempNode.characters = textUpToNext;
+        const newHeight = tempNode.height;
+        if (newHeight > currentHeight + 0.1) {
+          if (lineStartIndex === i) {
+            currentHeight = newHeight;
+          } else {
+            lineStartIndex = i;
+            currentHeight = newHeight;
+          }
+        } else {
+          if (currentHeight === 0)
+            currentHeight = newHeight;
+        }
+        const textOnLineBefore = fullText.substring(lineStartIndex, i);
+        const textOnLineInclusive = fullText.substring(lineStartIndex, i + 1);
+        measureNode.characters = textOnLineBefore;
+        const xStart = measureNode.width;
+        measureNode.characters = textOnLineInclusive;
+        const xEnd = measureNode.width;
+        const loopLineHeight = measureNode.height;
+        const yBottom = currentHeight;
+        const yTop = yBottom - loopLineHeight;
+        if (xEnd >= xStart) {
+          if (minX > xStart)
+            minX = xStart;
+          if (maxX < xEnd)
+            maxX = xEnd;
+          if (minY > yTop)
+            minY = yTop;
+          if (maxY < yBottom)
+            maxY = yBottom;
+        }
+      }
+    } catch (error) {
+      console.warn("Error calculating multiline bbox", error);
+    } finally {
+      tempNode.remove();
+      measureNode.remove();
+    }
+    if (minX === Infinity)
+      return null;
     return {
       x: textNode.x + minX,
       y: textNode.y + minY,
       width: maxX - minX,
       height: maxY - minY
     };
-  }
-  function getCharacterBoundingBox(textNode, charIndex) {
-    const parent = textNode.parent;
-    if (!parent)
-      return null;
-    try {
-      const tempNode = textNode.clone();
-      const textBefore = textNode.characters.substring(0, charIndex);
-      const textAt = textNode.characters.substring(0, charIndex + 1);
-      tempNode.characters = textBefore;
-      const startX = tempNode.width;
-      tempNode.characters = textAt;
-      const endX = tempNode.width;
-      const charWidth = endX - startX;
-      const fontSize = tempNode.fontSize;
-      const charHeight = typeof fontSize === "number" ? fontSize : 12;
-      const segments = textNode.getStyledTextSegments(["lineHeight"]);
-      let lineHeight = charHeight * 1.2;
-      if (segments.length > 0 && segments[0].lineHeight) {
-        const lh = segments[0].lineHeight;
-        if (typeof lh === "number") {
-          lineHeight = lh;
-        }
-        if (lh && typeof lh === "object" && lh.unit === "AUTO") {
-          lineHeight = charHeight * 1.2;
-        } else if (lh && typeof lh === "object" && lh.unit === "PIXELS") {
-          lineHeight = lh.value;
-        } else if (lh && typeof lh === "object" && lh.unit === "PERCENT") {
-          lineHeight = charHeight * (lh.value / 100);
-        }
-      }
-      tempNode.remove();
-      const estimatedLine = 0;
-      return {
-        x: startX,
-        y: 0,
-        // Simplified for MVP to avoid complex line wrapping math issues
-        width: charWidth,
-        height: charHeight
-      };
-    } catch (error) {
-      console.warn("Failed to calculate bbox for char", error);
-      return null;
-    }
   }
   function applyHiddenMode(textNode, style) {
     const rect = createRedactionRect(textNode, style);
