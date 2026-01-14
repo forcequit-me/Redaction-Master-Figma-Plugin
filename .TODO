@@ -3,7 +3,7 @@ Review Working Features/Compare with Figma API Docs
 Dynamic UI height isnt working properly
 Stroke settings for all styles (Width and color and position)
 random angles for sides of marker rectangles to more accurately simulate hand-drawn markers.
-Make Plugin UI have nicer colors and layout.
+Make Plugin UI have nicer colors and layout. match figma colors UI
 Figure out Label Block
 
 Does this also need to be a widget?
