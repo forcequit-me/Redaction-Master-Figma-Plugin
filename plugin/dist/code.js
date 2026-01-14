@@ -124,6 +124,9 @@
     if (selectedText.length === 0) {
       return null;
     }
+    const textAlign = textNode.textAlignHorizontal;
+    const nodeWidth = textNode.width;
+    const fullText = textNode.characters;
     const tempNode = textNode.clone();
     tempNode.visible = false;
     const parent = textNode.parent;
@@ -137,6 +140,7 @@
     const measureNode = textNode.clone();
     measureNode.visible = false;
     measureNode.textAutoResize = "WIDTH_AND_HEIGHT";
+    measureNode.textAlignHorizontal = "LEFT";
     if (parent) {
       try {
         parent.appendChild(measureNode);
@@ -148,66 +152,121 @@
     let maxX = -Infinity;
     let maxY = -Infinity;
     try {
-      const fullText = textNode.characters;
-      let lineStartIndex = 0;
-      tempNode.characters = fullText.substring(0, start);
-      let currentHeight = tempNode.height;
-      if (start === 0 || tempNode.characters.length === 0) {
-        if (start === 0 && fullText.length > 0) {
-          currentHeight = 0;
-        } else {
-          currentHeight = 0;
-        }
+      tempNode.characters = fullText;
+      const simHeight = tempNode.height;
+      const realHeight = textNode.height;
+      let widthBuffer = 1;
+      if (simHeight > realHeight + 2) {
+        widthBuffer = 15;
       }
-      if (start > 0) {
-        const scanLimit = Math.max(0, start - 500);
-        const hAtStart = tempNode.height;
-        if (fullText[start - 1] === "\n") {
-          lineStartIndex = start;
-        } else {
-          for (let i = start - 1; i >= scanLimit; i--) {
-            const char = fullText[i];
-            if (char === "\n") {
-              lineStartIndex = i + 1;
-              break;
-            }
-            tempNode.characters = fullText.substring(0, i);
-            if (tempNode.height < hAtStart - 0.1) {
-              lineStartIndex = i;
-              break;
-            }
+      const lineStarts = [0];
+      let prevHeight = 0;
+      let lastWordStart = 0;
+      for (let i = 0; i < fullText.length; i++) {
+        const char = fullText[i];
+        if (i > 0) {
+          const prevChar = fullText[i - 1];
+          if (prevChar === " " || prevChar === "-") {
+            lastWordStart = i;
           }
         }
+        tempNode.characters = fullText.substring(0, i + 1);
+        const h = tempNode.height;
+        if (char === "\n") {
+          if (i + 1 < fullText.length) {
+            lineStarts.push(i + 1);
+            lastWordStart = i + 1;
+          }
+          prevHeight = h;
+          continue;
+        }
+        const isAutoWidth = textNode.textAutoResize === "WIDTH_AND_HEIGHT";
+        if (!isAutoWidth && i > 0 && h > prevHeight + 0.1 && fullText[i - 1] !== "\n") {
+          let potentialLineStart = i;
+          const currentLineStart = lineStarts[lineStarts.length - 1];
+          if (lastWordStart > currentLineStart && i > lastWordStart) {
+            potentialLineStart = lastWordStart;
+          }
+          const lineTextToCheck = fullText.substring(currentLineStart, i + 1);
+          measureNode.characters = lineTextToCheck;
+          let localBuffer = widthBuffer;
+          if (i + 1 >= fullText.length || fullText[i + 1] === "\n") {
+            if (simHeight > realHeight + 2) {
+              localBuffer = Math.max(localBuffer, nodeWidth * 0.25 + 50);
+            }
+          }
+          if (measureNode.width <= nodeWidth + localBuffer) {
+          } else {
+            lineStarts.push(potentialLineStart);
+          }
+        }
+        prevHeight = h;
+      }
+      const getLineForChar = (charIndex) => {
+        for (let l = lineStarts.length - 1; l >= 0; l--) {
+          if (charIndex >= lineStarts[l]) {
+            const lineStart = lineStarts[l];
+            const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
+            return { lineIndex: l, lineStart, lineEnd };
+          }
+        }
+        return { lineIndex: 0, lineStart: 0, lineEnd: fullText.length };
+      };
+      const getLineText = (lineStart, lineEnd) => {
+        let text = fullText.substring(lineStart, lineEnd);
+        if (text.endsWith("\n")) {
+          text = text.slice(0, -1);
+        }
+        return text;
+      };
+      const getAlignmentOffset = (lineText) => {
+        if (textAlign === "LEFT")
+          return 0;
+        const visualText = lineText.replace(/\s+$/, "");
+        measureNode.characters = visualText;
+        const lineWidth = measureNode.width;
+        if (textAlign === "CENTER") {
+          return (nodeWidth - lineWidth) / 2;
+        } else if (textAlign === "RIGHT") {
+          return nodeWidth - lineWidth;
+        }
+        return 0;
+      };
+      const lineHeights = [];
+      let currentY = 0;
+      const paragraphSpacing = textNode.paragraphSpacing !== figma.mixed ? textNode.paragraphSpacing : 0;
+      for (let l = 0; l < lineStarts.length; l++) {
+        const lineStart = lineStarts[l];
+        const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
+        let lineText = fullText.substring(lineStart, lineEnd);
+        if (lineText.endsWith("\n")) {
+          lineText = lineText.slice(0, -1);
+        }
+        measureNode.characters = lineText || " ";
+        const h = measureNode.height;
+        currentY += h;
+        if (fullText.substring(lineStart, lineEnd).endsWith("\n")) {
+          currentY += paragraphSpacing;
+        }
+        lineHeights.push(currentY);
       }
       for (let i = start; i < end; i++) {
         const char = fullText[i];
-        if (char === "\n") {
-          lineStartIndex = i + 1;
+        if (char === "\n")
           continue;
-        }
-        const textUpToNext = fullText.substring(0, i + 1);
-        tempNode.characters = textUpToNext;
-        const newHeight = tempNode.height;
-        if (newHeight > currentHeight + 0.1) {
-          if (lineStartIndex === i) {
-            currentHeight = newHeight;
-          } else {
-            lineStartIndex = i;
-            currentHeight = newHeight;
-          }
-        } else {
-          if (currentHeight === 0)
-            currentHeight = newHeight;
-        }
-        const textOnLineBefore = fullText.substring(lineStartIndex, i);
-        const textOnLineInclusive = fullText.substring(lineStartIndex, i + 1);
-        measureNode.characters = textOnLineBefore;
-        const xStart = measureNode.width;
-        measureNode.characters = textOnLineInclusive;
-        const xEnd = measureNode.width;
-        const loopLineHeight = measureNode.height;
-        const yBottom = currentHeight;
-        const yTop = yBottom - loopLineHeight;
+        const { lineIndex, lineStart, lineEnd } = getLineForChar(i);
+        const lineText = getLineText(lineStart, lineEnd);
+        const alignOffset = getAlignmentOffset(lineText);
+        const textBeforeChar = fullText.substring(lineStart, i);
+        const textIncludingChar = fullText.substring(lineStart, i + 1);
+        measureNode.characters = textBeforeChar;
+        const xStart = alignOffset + measureNode.width;
+        measureNode.characters = textIncludingChar;
+        const xEnd = alignOffset + measureNode.width;
+        const yBottom = lineHeights[lineIndex];
+        measureNode.characters = lineText || "X";
+        const lineHeight = measureNode.height;
+        const yTop = yBottom - lineHeight;
         if (xEnd >= xStart) {
           if (minX > xStart)
             minX = xStart;
@@ -414,7 +473,7 @@
   ];
 
   // code.ts
-  figma.showUI(__html__, { width: 300, height: 700 });
+  figma.showUI(__html__, { width: 300, height: 500 });
   function updateUI() {
     const selection = figma.currentPage.selection;
     if (selection.length === 0) {
@@ -527,6 +586,9 @@
     }
     if (msg.type === "close-plugin") {
       figma.closePlugin();
+    }
+    if (msg.type === "resize") {
+      figma.ui.resize(300, msg.height);
     }
   };
 })();

@@ -1,100 +1,367 @@
-<h2 style="font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; margin: 0 0 16px 0; color: #333;">
-  Redaction Master
-</h2>
+<style>
+  :root {
+    --figma-color-bg: #FFFFFF;
+    --figma-color-bg-hover: #F5F5F5;
+    --figma-color-bg-pressed: #E6E6E6;
+    --figma-color-bg-secondary: #F0F0F0;
+    --figma-color-border: #E6E6E6;
+    --figma-color-border-hover: #B3B3B3;
+    --figma-color-border-selected: #18A0FB;
+    --figma-color-text: #333333;
+    --figma-color-text-secondary: #8C8C8C;
+    --figma-color-text-tertiary: #B3B3B3;
+    --figma-color-text-onbrand: #FFFFFF;
+    --figma-color-primary: #18A0FB;
+    --figma-color-primary-hover: #0D8CE0;
+    --figma-color-danger: #F24822;
+    
+    --font-stack: 'Inter', sans-serif;
+    --font-size-small: 11px;
+    --font-size-base: 12px;
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-bold: 600;
+    
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 12px;
+    --spacing-lg: 16px;
+    
+    --radius-sm: 2px;
+    --radius-md: 6px;
+  }
 
-<div style="margin-bottom: 16px;">
-  <label style="display: block; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px; font-family: Inter, sans-serif;">
-    Redaction Style
-  </label>
-  <select id="presetSelect" style="width: 100%; padding: 8px 10px; border: 1px solid #E0E0E0; border-radius: 6px; font-size: 13px; font-family: Inter, sans-serif; background: white;">
-  </select>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: var(--figma-color-bg);
+    color: var(--figma-color-text);
+    font-family: var(--font-stack);
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+    padding: var(--spacing-lg);
+    cursor: default;
+    user-select: none;
+  }
+
+  /* Typography */
+  h2 {
+    font-size: 14px;
+    font-weight: var(--font-weight-bold);
+    margin-bottom: var(--spacing-lg);
+    color: var(--figma-color-text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  label {
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--figma-color-text);
+    margin-bottom: var(--spacing-xs);
+  }
+
+  .label-secondary {
+    font-weight: var(--font-weight-normal);
+    color: var(--figma-color-text-secondary);
+  }
+
+  /* Inputs */
+  select, input[type="text"], input[type="number"] {
+    width: 100%;
+    height: 30px;
+    padding: 0 var(--spacing-sm);
+    background: var(--figma-color-bg);
+    border: 1px solid var(--figma-color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-stack);
+    font-size: var(--font-size-base);
+    color: var(--figma-color-text);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  select:hover, input[type="text"]:hover, input[type="number"]:hover {
+    border-color: var(--figma-color-border-hover);
+  }
+
+  select:focus, input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--figma-color-primary);
+    box-shadow: 0 0 0 1px var(--figma-color-primary);
+  }
+
+  /* Form Elements */
+  .section {
+    margin-bottom: var(--spacing-lg);
+    padding-bottom: var(--spacing-lg);
+    border-bottom: 1px solid var(--figma-color-bg-secondary);
+  }
+  
+  .section:last-of-type {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: var(--spacing-md);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
+  }
+
+  .row-between {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+  
+  .control-group {
+    margin-bottom: var(--spacing-md);
+  }
+
+  /* Sliders & Color Pickers */
+  .color-input-wrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--figma-color-border);
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+  }
+  
+  input[type="color"] {
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    padding: 0;
+    margin: 0;
+    border: none;
+    cursor: pointer;
+  }
+
+  .slider-container {
+    flex: 1;
+  }
+  
+  .value-display {
+    font-size: var(--font-size-small);
+    color: var(--figma-color-text);
+    font-family: monospace; /* For better number alignment */
+    text-align: right;
+    min-width: 32px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--figma-color-bg-secondary);
+    border-radius: 1px;
+    outline: none;
+    margin: 10px 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--figma-color-bg);
+    border: 1px solid var(--figma-color-border-hover);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    cursor: pointer;
+    margin-top: -5px; /* Centers thumb on track */
+  }
+
+  /* Stroke Controls */
+  .stroke-panel {
+    border-left: 2px solid var(--figma-color-bg-secondary);
+    padding-left: var(--spacing-md);
+    margin-top: var(--spacing-sm);
+    display: none;
+  }
+  
+  .checkbox-wrapper {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+  }
+  
+  .checkbox-wrapper label {
+    margin: 0;
+    cursor: pointer;
+    font-size: var(--font-size-base);
+  }
+
+  /* Buttons */
+  .button-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-lg);
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 var(--spacing-lg);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-family: var(--font-stack);
+    font-size: var(--font-size-small); /* Figma uses 11px/12px for buttons usually, keeping slightly larger for readability */
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: all 0.1s ease;
+  }
+
+  button#redactBtn {
+    background-color: var(--figma-color-primary);
+    color: var(--figma-color-text-onbrand);
+  }
+
+  button#redactBtn:hover:not(:disabled) {
+    background-color: var(--figma-color-primary-hover);
+  }
+
+  button#redactBtn:disabled {
+    background-color: var(--figma-color-bg-pressed);
+    color: var(--figma-color-text-secondary); /* Using secondary text for disabled state */
+    cursor: not-allowed;
+  }
+
+  button#closeBtn {
+    background-color: transparent;
+    border: 1px solid var(--figma-color-border);
+    color: var(--figma-color-text);
+  }
+
+  button#closeBtn:hover {
+    border-color: var(--figma-color-text);
+  }
+
+  #info {
+    font-size: var(--font-size-small);
+    color: var(--figma-color-text-secondary);
+    text-align: center;
+    margin-top: var(--spacing-md);
+    min-height: 16px;
+  }
+
+  /* Helper Utility */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-sm);
+  }
+</style>
+
+<h2>Redaction Master</h2>
+
+<div class="section">
+  <div class="control-group">
+    <label for="presetSelect">Redaction Style</label>
+    <select id="presetSelect"></select>
+  </div>
 </div>
 
-<div style="margin-bottom: 16px;">
-  <label style="display: block; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px; font-family: Inter, sans-serif;">
-    Appearance
-  </label>
+<div class="section">
+  <label>Appearance</label>
   
   <!-- Opacity -->
-  <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
-    <div style="flex: 0 0 auto;">
-      <input type="color" id="colorPicker" value="#000000" style="width: 40px; height: 32px; padding: 0; border: 1px solid #E0E0E0; border-radius: 4px; cursor: pointer;">
+  <div class="row">
+    <div class="color-input-wrapper">
+      <input type="color" id="colorPicker" value="#000000">
     </div>
-    <div style="flex: 1;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-        <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Opacity</label>
-        <span id="opacityValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">100%</span>
+    <div class="slider-container">
+      <div class="row-between">
+        <label class="label-secondary">Opacity</label>
+        <span id="opacityValue" class="value-display">100%</span>
       </div>
-      <input type="range" id="opacitySlider" min="0" max="100" value="100" style="width: 100%; cursor: pointer;">
+      <input type="range" id="opacitySlider" min="0" max="100" value="100">
     </div>
   </div>
 
   <!-- Corner Radius -->
-  <div style="margin-bottom: 12px;">
-    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Corner Radius</label>
-      <span id="cornerRadiusValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0</span>
+  <div class="control-group">
+    <div class="row-between">
+      <label class="label-secondary">Corner Radius</label>
+      <span id="cornerRadiusValue" class="value-display">0</span>
     </div>
-    <input type="range" id="cornerRadiusSlider" min="0" max="100" value="0" style="width: 100%; cursor: pointer;">
+    <input type="range" id="cornerRadiusSlider" min="0" max="100" value="0">
   </div>
 
   <!-- Padding -->
-  <div style="margin-bottom: 12px;">
-    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Padding</label>
-      <span id="paddingValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0</span>
+  <div class="control-group">
+    <div class="row-between">
+      <label class="label-secondary">Padding</label>
+      <span id="paddingValue" class="value-display">0</span>
     </div>
-    <input type="range" id="paddingSlider" min="-20" max="100" value="0" style="width: 100%; cursor: pointer;">
+    <input type="range" id="paddingSlider" min="-20" max="100" value="0">
   </div>
 
   <!-- Randomness -->
-  <div style="margin-bottom: 12px;">
-    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-      <label style="font-size: 11px; color: #666; font-family: Inter, sans-serif;">Randomness</label>
-      <span id="randomnessValue" style="font-size: 11px; color: #333; font-family: Inter, sans-serif; font-weight: 500;">0%</span>
+  <div id="randomnessContainer" class="control-group">
+    <div class="row-between">
+      <label class="label-secondary">Randomness</label>
+      <span id="randomnessValue" class="value-display">0%</span>
     </div>
-    <input type="range" id="randomnessSlider" min="0" max="100" value="0" style="width: 100%; cursor: pointer;">
+    <input type="range" id="randomnessSlider" min="0" max="100" value="0">
   </div>
 </div>
 
-<div style="margin-bottom: 16px;">
-  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-    <label style="font-size: 12px; font-weight: 600; color: #333; font-family: Inter, sans-serif;">Stroke</label>
-    <input type="checkbox" id="strokeEnabled" style="cursor: pointer;">
+<div class="section">
+  <div class="checkbox-wrapper">
+    <label style="display: flex; align-items: center; width: 100%;">
+        <span style="flex: 1; font-weight: var(--font-weight-bold); font-size: var(--font-size-small);">Stroke</span>
+        <input type="checkbox" id="strokeEnabled">
+    </label>
   </div>
   
-  <div id="strokeControls" style="display: none; padding-left: 8px; border-left: 2px solid #F0F0F0;">
-    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-      <div style="flex: 0 0 auto;">
-        <input type="color" id="strokeColorPicker" value="#FF0000" style="width: 32px; height: 32px; padding: 0; border: 1px solid #E0E0E0; border-radius: 4px; cursor: pointer;">
+  <div id="strokeControls" class="stroke-panel">
+    <div class="row">
+      <div class="color-input-wrapper">
+        <input type="color" id="strokeColorPicker" value="#FF0000">
       </div>
       <div style="flex: 1;">
-         <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Width</label>
-         <input type="number" id="strokeWidth" value="1" min="1" max="100" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px;">
+         <label class="label-secondary">Width</label>
+         <input type="number" id="strokeWidth" value="1" min="1" max="100">
       </div>
     </div>
-    <div>
-      <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Align</label>
-      <select id="strokeAlign" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+    
+    <div class="control-group">
+      <label class="label-secondary">Align</label>
+      <select id="strokeAlign">
         <option value="CENTER">Center</option>
         <option value="INSIDE">Inside</option>
         <option value="OUTSIDE">Outside</option>
       </select>
     </div>
     
-    <!-- Advanced Stroke Settings -->
-    <div style="display: flex; gap: 8px; margin-top: 8px;">
-      <div style="flex: 1;">
-        <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Join</label>
-        <select id="strokeJoin" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+    <div class="grid-2 control-group">
+      <div>
+        <label class="label-secondary">Join</label>
+        <select id="strokeJoin">
           <option value="MITER">Miter</option>
           <option value="BEVEL">Bevel</option>
           <option value="ROUND">Round</option>
         </select>
       </div>
-      <div style="flex: 1;">
-        <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Cap</label>
-        <select id="strokeCap" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px; background: white;">
+      <div>
+        <label class="label-secondary">Cap</label>
+        <select id="strokeCap">
           <option value="NONE">None</option>
           <option value="ROUND">Round</option>
           <option value="SQUARE">Square</option>
@@ -102,26 +369,19 @@
       </div>
     </div>
     
-    <div style="margin-top: 8px;">
-      <label style="display: block; font-size: 10px; color: #666; font-family: Inter, sans-serif; margin-bottom: 2px;">Dashes (e.g. 4, 4)</label>
-      <input type="text" id="dashPattern" placeholder="10, 5" style="width: 100%; padding: 4px; border: 1px solid #E0E0E0; border-radius: 4px; font-size: 12px;">
+    <div class="control-group">
+      <label class="label-secondary">Dashes (e.g. 4, 4)</label>
+      <input type="text" id="dashPattern" placeholder="10, 5">
     </div>
   </div>
 </div>
 
-
-
-<div id="info" style="margin-bottom: 16px; color: #666; font-size: 13px; font-family: Inter, sans-serif;">
-  Select text nodes to redact
+<div class="button-group">
+  <button id="redactBtn">Redact Selection</button>
+  <button id="closeBtn">Close</button>
 </div>
 
-<button id="redactBtn" style="width: 100%; padding: 10px 16px; background: #18A0FB; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: Inter, sans-serif; margin-bottom: 8px;">
-  Redact Selection
-</button>
-
-<button id="closeBtn" style="width: 100%; padding: 8px 16px; background: #E0E0E0; color: #333; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: Inter, sans-serif;">
-  Close
-</button>
+<div id="info">Select text nodes to redact</div>
 
 <script>
 const presets = [
@@ -130,18 +390,11 @@ const presets = [
   { id: 'label-negative', name: 'Label Block (Negative)' }
 ];
 
-const patterns = {
-  email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
-  phone: /\+?[\d\s\-\(\)]{10,}/g,
-  ssn: /\b\d{3}[-.]?\d{2}[-.]?\d{4}\b/g
-};
-
 const presetSelect = document.getElementById('presetSelect');
 const colorPicker = document.getElementById('colorPicker');
 const opacitySlider = document.getElementById('opacitySlider');
 const opacityValue = document.getElementById('opacityValue');
 
-// New controls
 const cornerRadiusSlider = document.getElementById('cornerRadiusSlider');
 const cornerRadiusValue = document.getElementById('cornerRadiusValue');
 const paddingSlider = document.getElementById('paddingSlider');
@@ -149,6 +402,7 @@ const paddingValue = document.getElementById('paddingValue');
 
 const randomnessSlider = document.getElementById('randomnessSlider');
 const randomnessValue = document.getElementById('randomnessValue');
+const randomnessContainer = document.getElementById('randomnessContainer');
 
 const strokeEnabled = document.getElementById('strokeEnabled');
 const strokeControls = document.getElementById('strokeControls');
@@ -182,6 +436,20 @@ const updateRandomnessDisplay = () => {
 
 const toggleStrokeControls = () => {
   strokeControls.style.display = strokeEnabled.checked ? 'block' : 'none';
+  // Use a slight timeout to let DOM render before calculating height
+  requestAnimationFrame(resizePlugin);
+};
+
+// Calculate plugin height based on visible controls
+const calculateHeight = () => {
+  // We can just use the body scrollHeight + some padding to be safe
+  // Or just let the content dictate it
+  return document.body.scrollHeight;
+};
+
+const resizePlugin = () => {
+  const height = calculateHeight();
+  parent.postMessage({ pluginMessage: { type: 'resize', height } }, '*');
 };
 
 opacitySlider.oninput = updateOpacityDisplay;
@@ -197,10 +465,19 @@ presets.forEach(preset => {
   presetSelect.appendChild(option);
 });
 
-// Update controls when a preset is selected (optional: could load preset defaults)
 presetSelect.onchange = () => {
-  // Logic to load default color/opacity for preset if desired
-  // For now we just stick to current values unless we want to map presets
+  const selectedPreset = presetSelect.value;
+  
+  if (selectedPreset.includes('marker')) {
+    randomnessContainer.style.display = 'block';
+  } else {
+    randomnessContainer.style.display = 'none';
+    randomnessSlider.value = 0;
+    updateRandomnessDisplay();
+  }
+  
+  // Use requestAnimationFrame to ensure the display change has painted
+  requestAnimationFrame(resizePlugin);
 };
 
 redactBtn.onclick = () => {
@@ -253,5 +530,18 @@ window.onmessage = event => {
     redactBtn.disabled = !msg.canRedact;
   }
 };
+
+// Start
+updateOpacityDisplay();
+updateCornerRadiusDisplay();
+updatePaddingDisplay();
+updateRandomnessDisplay();
+presetSelect.dispatchEvent(new Event('change')); // Initialize state based on default selection
+
+// Resize Observer to auto-resize when content changes
+const resizeObserver = new ResizeObserver(() => {
+  resizePlugin();
+});
+resizeObserver.observe(document.body);
 
 </script>

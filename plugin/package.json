@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Figma plugin for text redaction with multiple styles",
   "scripts": {
-    "build": "esbuild code.ts --bundle --outfile=dist/code.js && esbuild ui.js --bundle --outfile=dist/ui.js",
-    "watch": "esbuild code.ts --bundle --outfile=dist/code.js --watch & esbuild ui.js --bundle --outfile=dist/ui.js --watch"
+    "build": "esbuild code.ts --bundle --outfile=dist/code.js",
+    "watch": "esbuild code.ts --bundle --outfile=dist/code.js --watch"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.96.0",

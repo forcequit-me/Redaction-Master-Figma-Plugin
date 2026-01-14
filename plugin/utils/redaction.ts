@@ -178,27 +178,31 @@ function getTextRangeBoundingBox(
     return null;
   }
 
-  // Clone to effectively "simulate" layout for line breaking
+  const textAlign = textNode.textAlignHorizontal;
+  const nodeWidth = textNode.width;
+  const fullText = textNode.characters;
+
+  // Clone for layout simulation (keeps original wrapping behavior)
   const tempNode = textNode.clone();
-  tempNode.visible = false; // Hide it
-  // Ensure it's in the tree to get proper measurement (required by some Figma APIs)
+  tempNode.visible = false;
   const parent = textNode.parent;
-  if(parent) {
-      try {
-        parent.appendChild(tempNode);
-      } catch (err) {
-        console.warn("Could not append temp node for measurement", err);
-      }
+  if (parent) {
+    try {
+      parent.appendChild(tempNode);
+    } catch (err) {
+      console.warn("Could not append temp node for measurement", err);
+    }
   }
 
-  // Measure node for width calculations (always Auto Width)
+  // Measure node (auto-width, left aligned for consistent width measurements)
   const measureNode = textNode.clone();
   measureNode.visible = false;
-  measureNode.textAutoResize = 'WIDTH_AND_HEIGHT'; // No wrapping, grows with text
-  if(parent) {
-      try {
-        parent.appendChild(measureNode);
-      } catch (err) { /* ignore */ }
+  measureNode.textAutoResize = 'WIDTH_AND_HEIGHT';
+  measureNode.textAlignHorizontal = 'LEFT';
+  if (parent) {
+    try {
+      parent.appendChild(measureNode);
+    } catch (err) { /* ignore */ }
   }
 
   let minX = Infinity;
@@ -207,158 +211,210 @@ function getTextRangeBoundingBox(
   let maxY = -Infinity;
 
   try {
-    const fullText = textNode.characters;
+    // Step 0: Check simulation fidelity
+    // Measure full text in simulation node to see if it matches real node height
+    tempNode.characters = fullText;
+    const simHeight = tempNode.height;
+    const realHeight = textNode.height;
     
-    // 1. Initial State Check (Before Selection)
-    // We need to know where the line started for the beginning of our selection
-    
-    // Backtrack to find line start index
-    let lineStartIndex = 0;
-    
-    // We also need the current accumulated height at the start of the selection to set our baseline Y
-    // Use substring(0, start) to establish state
-    tempNode.characters = fullText.substring(0, start);
-    let currentHeight = tempNode.height;
-    
-    if (start === 0 || tempNode.characters.length === 0) {
-        if (start === 0 && fullText.length > 0) {
-             // If we are at the very start, height is 0 (empty) -> first char will jump height
-             // But actually we want the 'baseline' Y for line 0 to be 0.
-             currentHeight = 0;
-        } else {
-             // start=0, empty string case
-             currentHeight = 0;
-        }
+    // If simulation thinks text is taller than reality, it's wrapping too aggressively.
+    // We need a larger buffer to suppress these false wraps.
+    let widthBuffer = 1.0;
+    if (simHeight > realHeight + 2.0) {
+        widthBuffer = 15.0; // Generous buffer to handle layout engine discrepancies
     }
 
-    // Optimization: Find lineStartIndex by backtracking
-    if (start > 0) {
-        // Fallback: Scan backwards for \n or height jump
-        // Height jump check is expensive, so check for \n first which is cheap and common for code
-        const scanLimit = Math.max(0, start - 500); // Look back 500 chars
-        const hAtStart = tempNode.height;
-        
-        // First, check if the character just BEFORE start is a newline.
-        // If fullText[start-1] is \n, then 'start' is the first char of a new line.
-        if (fullText[start - 1] === '\n') {
-            lineStartIndex = start;
-        } else {
-             // Otherwise, scan back
-             for (let i = start - 1; i >= scanLimit; i--) {
-                const char = fullText[i];
-                if (char === '\n') {
-                    lineStartIndex = i + 1;
-                    break;
-                }
-                
-                // If not newline, check for soft wrap (height change)
-                // This is O(N) layout ops, so heavier.
-                // Optimally we'd do binary search but linear scan of last ~100 chars is ok.
-                tempNode.characters = fullText.substring(0, i);
-                if (tempNode.height < hAtStart - 0.1) {
-                    // Height dropped. So i was the last char of prev line?
-                    // if substring(0, i) (excludes i) is shorter height, then char i caused the wrap.
-                    lineStartIndex = i;
-                    break;
-                }
-            }
-        }
-    }
-
-    // Double check: If lineStartIndex computation was skipped or defaulted to 0, 
-    // and we are far into text, height check at 0 should confirm.
+    // Step 1: Pre-compute line boundaries (start indices of each visual line)
+    const lineStarts: number[] = [0]; // First line starts at 0
+    let prevHeight = 0;
+    let lastWordStart = 0;
     
-    // 2. Iterate through selection
-    for (let i = start; i < end; i++) {
-        const char = fullText[i];
-        
-        // Check for Explicit Newline
-        if (char === '\n') {
-            // Newline character itself has 0 width usually.
-            // But we must register that the CURRENT line has ended.
-            // The bounds of `\n`... usually we don't redact the newline character itself visually?
-            // But if we do (e.g. block mode), we might want to cover to the end of the line?
-            // For now, treat `\n` as invisible zero-width point.
-            
-            // However, critically, we must update the state for the NEXT char.
-            // When we hit \n:
-            // 1. End current line.
-            // 2. `currentHeight` should update to the bottom of this line?
-            // Actually `currentHeight` tracks the bottom of the active line.
-            // The `\n` pushes us to the *next* line.
-            
-            // To properly track Y, we need to know the height of the text including this newline + next char?
-            // Or just verify height of `substring(0, i+1)`.
-            // Note: Figma often ignores trailing \n in height. `textNode.characters="A\n"` height == `"A"` height.
-            // So we might not see height jump yet.
-            
-            // We force a line reset.
-            lineStartIndex = i + 1; // Next char starts measurement from here
-            
-            // We need to update currentHeight for the next loop?
-            // If height hasn't jumped yet, we rely on the next char loop to calculate proper Y top
-            // But wait, Y calculation relies on `currentHeight` (Bottom) - LineHeight.
-            // If we are at `\n`, we are at end of Line A.
-            // Next loop (i+1) is Char B on Line B.
-            // We want `currentHeight` to be Bottom of Line B.
-            // So we MUST re-measure height at i+1.
-            
-            continue; 
-        }
+    for (let i = 0; i < fullText.length; i++) {
+      const char = fullText[i];
+      
+      // Update word start pointer (simplified: usually strictly space/hyphen/newline based)
+      // If previous char was separator, this is start of new word/token
+      if (i > 0) {
+          const prevChar = fullText[i-1];
+          if (prevChar === ' ' || prevChar === '-') {
+              lastWordStart = i;
+          }
+      }
 
-        // Check for Line Break (Soft Wrap) based on height
-        const textUpToNext = fullText.substring(0, i + 1);
-        tempNode.characters = textUpToNext;
-        const newHeight = tempNode.height;
+      // Quick-measure height up to and including this character
+      tempNode.characters = fullText.substring(0, i + 1);
+      const h = tempNode.height;
+      
+      if (char === '\n') {
+        // Hard newline - next char starts new line
+        if (i + 1 < fullText.length) {
+          lineStarts.push(i + 1);
+          lastWordStart = i + 1; // Reset word start on new line
+        }
+        prevHeight = h;
+        continue;
+      }
+      
+      // Check for soft wrap (only if NOT Auto Width 'WIDTH_AND_HEIGHT')
+      const isAutoWidth = textNode.textAutoResize === 'WIDTH_AND_HEIGHT';
+      
+      if (!isAutoWidth && i > 0 && h > prevHeight + 0.1 && fullText[i - 1] !== '\n') {
+        // Height Jump detected! Potential soft wrap.
         
-        if (newHeight > currentHeight + 0.1) {
-             // Height increased. We wrapped!
-             // BUT, if we just came from a `\n` (soft or hard reset logic above), `currentHeight` might be old.
-             // If i was start of line (lineStartIndex == i), then yes, height MUST be 'newHeight'.
+        // Determine legitimate start of this line (backtrack to word start)
+        let potentialLineStart = i;
+        const currentLineStart = lineStarts[lineStarts.length - 1];
+        
+        if (lastWordStart > currentLineStart && i > lastWordStart) {
+             // Whole word moved
+             potentialLineStart = lastWordStart;
+        }
+        
+        // VERIFICATION: Does this line *actually* wrap? 
+        // Sometimes simulation wraps when real text doesn't (sub-pixel diffs).
+        // Check if the text on this "new" line actually fits within the node width.
+        
+        // precise width check
+        const lineTextToCheck = fullText.substring(currentLineStart, i + 1);
+        measureNode.characters = lineTextToCheck;
+        
+        // SPECIAL CASE: Last word before newline?
+        // If this word is followed by a newline (or end of text), be EXTRA permissive.
+        // False positives here (wrapping when we shouldn't) are worse than false negatives (not wrapping).
+        // If "Force" is pushed to next line but User sees it on Line 1, we must keep it on Line 1.
+        let localBuffer = widthBuffer;
+        
+        // Check if next char is newline or EOF
+        if (i + 1 >= fullText.length || fullText[i+1] === '\n') {
+             // EXTREME Permissive Mode:
+             // If it's the last word, and it "sort of" fits (even with 25% overflow), keep it on the line.
+             // This solves the persistent "Force" bug where simulation is wildly different from reality.
              
-             if (lineStartIndex === i) {
-                 // We expected a new line here anyway (e.g. first char of selection, or just after \n).
-                 currentHeight = newHeight;
-             } else {
-                 // We detected a wrap we didn't expect via \n?
-                 // That means SOFT WRAP.
-                 lineStartIndex = i;
-                 currentHeight = newHeight;
+             // CRITICAL FIX: Only apply this if we KNOW the simulation is wrong (simHeight > realHeight).
+             // If they match, it's a valid wrap, so don't suppress it!
+             if (simHeight > realHeight + 2.0) {
+                 localBuffer = Math.max(localBuffer, nodeWidth * 0.25 + 50.0);
              }
+        }
+
+        // If it fits within the node width (plus buffer), invalid wrap -> IGNORE IT.
+        if (measureNode.width <= nodeWidth + localBuffer) {
+            // It fits! Don't push a new line.
         } else {
-             // Height didn't increase.
-             // If we are at start of selection and start==0, currentHeight might be 0.
-             if (currentHeight === 0) currentHeight = newHeight;
+            // It genuinely doesn't fit. Push the new line start.
+            lineStarts.push(potentialLineStart);
         }
-        
-        
-        // 3. Measure X Position
-        // Text on this line before current char
-        const textOnLineBefore = fullText.substring(lineStartIndex, i);
-        // Text including current char
-        const textOnLineInclusive = fullText.substring(lineStartIndex, i + 1);
-        
-        measureNode.characters = textOnLineBefore;
-        const xStart = measureNode.width;
-        
-        measureNode.characters = textOnLineInclusive;
-        const xEnd = measureNode.width;
-        
-        // 4. Measure Y Position
-        // We assume `currentHeight` is the Y-Bottom of the current line.
-        // We use `measureNode.height` (height of single line) to back-calculate Y-Top.
-        const loopLineHeight = measureNode.height;
-        const yBottom = currentHeight;
-        const yTop = yBottom - loopLineHeight;
-        
-        // 5. Update Bounds
-        // Only update if dimensions are sensible
-        if (xEnd >= xStart) {
-            if (minX > xStart) minX = xStart;
-            if (maxX < xEnd) maxX = xEnd;
-            if (minY > yTop) minY = yTop;
-            if (maxY < yBottom) maxY = yBottom;
+      }
+      prevHeight = h;
+    }
+    
+    // Step 2: Build a function to find which line a character belongs to
+    const getLineForChar = (charIndex: number): { lineIndex: number; lineStart: number; lineEnd: number } => {
+      for (let l = lineStarts.length - 1; l >= 0; l--) {
+        if (charIndex >= lineStarts[l]) {
+          const lineStart = lineStarts[l];
+          const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
+          return { lineIndex: l, lineStart, lineEnd };
         }
+      }
+      return { lineIndex: 0, lineStart: 0, lineEnd: fullText.length };
+    };
+    
+    // Step 3: Get line text (excluding trailing newlines for width calculation)
+    const getLineText = (lineStart: number, lineEnd: number): string => {
+      let text = fullText.substring(lineStart, lineEnd);
+      // Remove trailing newline if present
+      if (text.endsWith('\n')) {
+        text = text.slice(0, -1);
+      }
+      return text;
+    };
+    
+    // Step 4: Calculate alignment offset for a line
+    const getAlignmentOffset = (lineText: string): number => {
+      if (textAlign === 'LEFT') return 0;
+      
+      // Trim trailing whitespace for accurate visual centering/right-align
+      const visualText = lineText.replace(/\s+$/, '');
+      
+      measureNode.characters = visualText;
+      const lineWidth = measureNode.width;
+      
+      if (textAlign === 'CENTER') {
+        return (nodeWidth - lineWidth) / 2;
+      } else if (textAlign === 'RIGHT') {
+        return nodeWidth - lineWidth;
+      }
+      return 0; 
+    };
+    
+    // Step 5: Calculate cumulative height for each line (Y positioning)
+    // We must manually stack the lines because `tempNode` height might be inaccurate
+    // (e.g. it might wrap "Force" when we decided to suppress it).
+    // By measuring each line individually with Auto Width, we respect our `lineStarts` decision.
+    const lineHeights: number[] = [];
+    let currentY = 0;
+    const paragraphSpacing = ((textNode.paragraphSpacing as unknown) !== figma.mixed) ? textNode.paragraphSpacing : 0;
+    
+    for (let l = 0; l < lineStarts.length; l++) {
+      const lineStart = lineStarts[l];
+      const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
+      
+      // Get pure text content for height measurement (no newlines)
+      let lineText = fullText.substring(lineStart, lineEnd);
+      if (lineText.endsWith('\n')) {
+        lineText = lineText.slice(0, -1);
+      }
+      
+      // Measure this specific line's height
+      measureNode.characters = lineText || ' ';
+      const h = measureNode.height;
+      
+      currentY += h;
+      
+      // Add paragraph spacing if this was a hard break
+      if (fullText.substring(lineStart, lineEnd).endsWith('\n')) {
+        currentY += paragraphSpacing;
+      }
+      
+      lineHeights.push(currentY);
+    }
+    
+    // Step 6: Iterate through selection and calculate bounds
+    for (let i = start; i < end; i++) {
+      const char = fullText[i];
+      
+      // Skip newlines (they have no visual width)
+      if (char === '\n') continue;
+      
+      // Find which line this character belongs to
+      const { lineIndex, lineStart, lineEnd } = getLineForChar(i);
+      const lineText = getLineText(lineStart, lineEnd);
+      const alignOffset = getAlignmentOffset(lineText);
+      
+      // Calculate X position within line
+      const textBeforeChar = fullText.substring(lineStart, i);
+      const textIncludingChar = fullText.substring(lineStart, i + 1);
+      
+      measureNode.characters = textBeforeChar;
+      const xStart = alignOffset + measureNode.width;
+      
+      measureNode.characters = textIncludingChar;
+      const xEnd = alignOffset + measureNode.width;
+      
+      // Calculate Y position
+      const yBottom = lineHeights[lineIndex];
+      measureNode.characters = lineText || 'X'; // Fallback for empty line
+      const lineHeight = measureNode.height;
+      const yTop = yBottom - lineHeight;
+      
+      // Update bounds
+      if (xEnd >= xStart) {
+        if (minX > xStart) minX = xStart;
+        if (maxX < xEnd) maxX = xEnd;
+        if (minY > yTop) minY = yTop;
+        if (maxY < yBottom) maxY = yBottom;
+      }
     }
 
   } catch (error) {
