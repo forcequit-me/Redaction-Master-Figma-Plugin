@@ -2,6 +2,8 @@ random angles for sides of marker rectangles to more accurately simulate hand-dr
 
 Figure out Label Block
 
+heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping
+
 Set Default slider settings for each style.
 
 Default stroke settings for all styles (Width and color and position) (WORKING ALREADY?)

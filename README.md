@@ -1,51 +1,58 @@
-# Figma Redaction Plugin
+# Redaction Master Figma Plugin
 
-A Figma plugin for applying various redaction styles to text nodes with human-style (organic) and digital-style (precise) redactions.
+A premium Figma plugin for applying professional-grade redactions to text nodes. Features both human-style (organic) and digital-style (precise) redactions with advanced customization.
+
+## Features
+
+- **Built-in Presets**: Quick-access buttons for standard redaction workflows:
+  - **PDF Black Bar**: The classic digital redaction look.
+  - **Marker Redaction**: Organic, human-style strokes with adjustable randomness.
+  - **Label Block (Negative)**: Secure blocks that sit behind text, preserving readability while masking content.
+- **Advanced Appearance Controls**:
+  - **Color & Opacity**: Full hex and transparency control for all redaction types.
+  - **Corner Radius**: Smooth out blocks for a modern appearance.
+  - **Padding**: Adjust the coverage area relative to the text bounds (supports negative padding).
+  - **Organic Randomness**: Simulation of human hand-drawn strokes for the Marker style.
+- **Professional Stroke Controls**:
+  - Toggleable strokes for any redaction block.
+  - Custom stroke width, alignment (Inside, Outside, Center).
+  - Advanced styling: Join/Cap types and Dash pattern support (e.g., `10, 5`).
+- **Premium User Experience**:
+  - **Figma-Native Dark Mode**: Seamlessly integrates with your Figma workspace.
+  - **Responsive Layout**: UI adapts gracefully to expanded control panels.
+  - **Precise Geometry**: Perfect placement for multiline text and characters with descenders (y, g, p, etc.).
 
 ## Project Structure
 
 ```
 .
 ├── Research/                  # Research and reference materials
-│   ├── Initial Research.md
-│   ├── Additional Research.md
-│   └── [reference images]
 ├── plugin/                    # Main plugin implementation
 │   ├── manifest.json         # Plugin configuration
 │   ├── package.json          # Dependencies and build scripts
-│   ├── tsconfig.json         # TypeScript configuration
-│   ├── code.ts               # Main plugin logic
-│   ├── ui.html               # Plugin UI
-│   ├── ui.js                 # UI logic
-│   ├── utils/                # Utility modules
+│   ├── code.ts               # Core plugin logic
+│   ├── ui.html               # Premium Dark Mode UI
+│   ├── utils/                
 │   │   ├── presets.ts        # Redaction preset configurations
-│   │   └── redaction.ts      # Core redaction logic
-│   ├── dist/                 # Compiled output
+│   │   └── redaction.ts      # Geometry and redaction logic
 │   └── README.md             # Plugin-specific README
-└── figma_redaction_plugin_plan.md  # Complete project plan
+├── .TODO                      # Development roadmap
+└── Release_Guide.md           # Instructions for publishing
 ```
 
 ## Quick Start
 
-1. Navigate to the `plugin/` directory
-2. Run `npm install` to install dependencies
-3. Run `npm run build` to compile the plugin
-4. In Figma: Plugins → Development → Import plugin from manifest...
-5. Select `plugin/manifest.json`
-
-## Features
-
-- **Human-style redactions**: Marker-like, organic variations
-- **Digital-style redactions**: Clean, precise blocks
-- **Multiple text modes**: Visible, negative, hidden
-- **3 built-in presets**: Marker Redaction, PDF Black Bar, Label Block
-- **Batch operations**: Apply to multiple text nodes at once
+1. Navigate to the `plugin/` directory.
+2. Run `npm install` to install dependencies.
+3. Run `npm run build` to compile the plugin using TypeScript.
+4. In Figma: **Plugins** → **Development** → **Import plugin from manifest...**
+5. Select `plugin/manifest.json`.
 
 ## Development
 
-See `plugin/README.md` for detailed development instructions.
+Detailed development notes and build scripts can be found in [plugin/README.md](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/plugin/README.md).
 
 ## Documentation
 
-- `figma_redaction_plugin_plan.md` - Complete feature specification and implementation roadmap
-- `Research/` - Research materials and reference documentation
+- [Release_Guide.md](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/Release_Guide.md) - Publishing requirements and checklist.
+- [Research/](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/Research/) - Reference materials and initial studies.
