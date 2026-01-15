@@ -1,11 +1,12 @@
-Review Working Features/Compare with Figma API Docs
+random angles for sides of marker rectangles to more accurately simulate hand-drawn markers. ENSURE THIS IS ACTUALLY RANDOM WHEN APPLIED
+
+Figure out Label Block
 
 Set Default slider settings for each style.
-Review negative/positive padding amount limits
 
-Stroke settings for all styles (Width and color and position) (WORKING ALREADY?)
-random angles for sides of marker rectangles to more accurately simulate hand-drawn markers. ENSURE THIS IS ACTUALLY RANDOM WHEN APPLIED
-Figure out Label Block
+Default stroke settings for all styles (Width and color and position) (WORKING ALREADY?)
+
+Review negative/positive padding amount limits
 
 check all actions in console for any errors
 

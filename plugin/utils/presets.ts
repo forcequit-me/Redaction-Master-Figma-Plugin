@@ -40,6 +40,18 @@ export interface RedactionPreset {
 
 export const PRESETS: RedactionPreset[] = [
   {
+    id: 'pdf-bar',
+    name: 'PDF Black Bar',
+    category: 'digital',
+    textMode: 'hidden',
+    style: {
+      fillColor: { r: 0, g: 0, b: 0 },
+      fillOpacity: 1,
+      cornerRadius: 0,
+      padding: { top: 1, right: 0, bottom: 3, left: 0 }
+    }
+  },
+  {
     id: 'marker-black',
     name: 'Marker Redaction',
     category: 'human',
@@ -52,18 +64,6 @@ export const PRESETS: RedactionPreset[] = [
       padding: { top: 1, right: 0, bottom: 4, left: 0 }, 
       rotationVariance: 1, 
       heightVariance: 1.5
-    }
-  },
-  {
-    id: 'pdf-bar',
-    name: 'PDF Black Bar',
-    category: 'digital',
-    textMode: 'hidden',
-    style: {
-      fillColor: { r: 0, g: 0, b: 0 },
-      fillOpacity: 1,
-      cornerRadius: 0,
-      padding: { top: 1, right: 0, bottom: 3, left: 0 }
     }
   },
   {
