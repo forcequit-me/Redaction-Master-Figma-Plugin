@@ -2,7 +2,7 @@ import { getTextNodes, applyRedaction } from './utils/redaction';
 import { PRESETS } from './utils/presets';
 import { RedactionPreset } from './utils/presets';
 
-figma.showUI(__html__, { width: 300, height: 500 });
+figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
 
 
 

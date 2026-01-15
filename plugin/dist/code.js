@@ -473,7 +473,7 @@
   ];
 
   // code.ts
-  figma.showUI(__html__, { width: 300, height: 500 });
+  figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
   function updateUI() {
     const selection = figma.currentPage.selection;
     if (selection.length === 0) {

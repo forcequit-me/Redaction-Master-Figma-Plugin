@@ -3,15 +3,10 @@ Review Working Features/Compare with Figma API Docs
 Set Default slider settings for each style.
 Review negative/positive padding amount limits
 
-Fix issue with centered, right justified, and mono spacing (Alignment is off)
-If text has been wrapped to a new line redaction block will not be positioned correctly
-
-
-
-Dynamic UI height isnt working properly
 Stroke settings for all styles (Width and color and position) (WORKING ALREADY?)
 random angles for sides of marker rectangles to more accurately simulate hand-drawn markers. ENSURE THIS IS ACTUALLY RANDOM WHEN APPLIED
-Make Plugin UI have nicer colors and layout. match figma colors UI
 Figure out Label Block
+
+check all actions in console for any errors
 
 Does this also need to be a widget?
