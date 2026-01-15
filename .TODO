@@ -1,4 +1,10 @@
+Make Color Picker Dark Mode or improve completely with own design to make it look like the default figma color picker?
+
+Optional Light? mode or auto light/dark mode switching?
+
 random angles for sides of marker rectangles to more accurately simulate hand-drawn markers. ENSURE THIS IS ACTUALLY RANDOM WHEN APPLIED
+
+Make sure randomness is actually random
 
 Figure out Label Block
 
@@ -9,6 +15,10 @@ Set Default slider settings for each style.
 Default stroke settings for all styles (Width and color and position) (WORKING ALREADY?)
 
 Review negative/positive padding amount limits
+
+True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF
+
+Optimize Plugin (Speed? etc)
 
 check all actions in console for any errors
 
