@@ -12,8 +12,8 @@
     --figma-color-text-secondary: #B3B3B3;
     --figma-color-text-tertiary: #5A5A5A;
     --figma-color-text-onbrand: #FFFFFF;
-    --figma-color-primary: #18A0FB;
-    --figma-color-primary-hover: #0D8CE0;
+    --figma-color-primary: #0887A0;
+    --figma-color-primary-hover: #067288;
     --figma-color-danger: #F24822;
     
     --font-stack: 'Inter', sans-serif;
@@ -178,7 +178,7 @@
 
   /* Form Elements */
   .section {
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
   }
   
   .section:last-of-type {
@@ -200,14 +200,14 @@
   }
   
   .control-group {
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
   }
 
   /* Sliders & Color Pickers */
   .color-swatch {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--figma-color-border);
     flex-shrink: 0;
     position: relative;
@@ -219,6 +219,11 @@
   
   .color-swatch:hover {
      box-shadow: 0 0 0 1px var(--figma-color-bg), 0 0 0 2px var(--figma-color-primary);
+  }
+
+  /* Specific override for stroke to keep it round */
+  #strokeColorSwatch {
+    border-radius: 50%;
   }
 
   /* Color Picker Popover */
@@ -368,23 +373,23 @@
     -webkit-appearance: none;
     appearance: none;
     flex: 1; /* Take remaining space */
-    height: 32px;
+    height: 17px;
     background: var(--figma-color-bg-secondary); /* Lighter grey track */
-    border-radius: 16px;
+    border-radius: 8.5px;
     outline: none;
     margin: 0; /* Remove vertical margin in row */
     cursor: pointer;
-    border: 1px solid var(--figma-color-border);
+    border: none;
   }
 
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 24px;
-    height: 24px;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
     background: #E5E5E5; /* Light grey thumb */
-    border: none;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    border: 3px solid #FFFFFF;
+    box-shadow: none;
     margin-top: 0; /* Centered in the 32px track (handled by flex/alignment usually, but for range input we might need offset if heights mismatch) */
     /* Since track is 32px and thumb is 24px, we need to center it. 
        Webkit slider thumb positioning is relative to the box. 
@@ -515,7 +520,7 @@
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
   }
   
   .stroke-input-group {
@@ -524,11 +529,57 @@
     gap: var(--spacing-xs);
     flex: 1;
   }
+
+  #strokeControls .control-group:last-child {
+    margin-bottom: 0;
+  }
   
   .compact-input {
     width: 60px !important; /* Force small width for width inputs */
     text-align: right;
   }
+
+
+  /* Figma Custom Row Styling for Sliders */
+  .figma-custom-row {
+    gap: 2px !important; 
+  }
+
+  .figma-custom-row input[type="number"] {
+    background-color: #383838 !important;
+    border: none !important;
+    border-radius: 4px 0 0 4px !important;
+    height: 28px !important;
+    /* width: 40px !important; Let compact-input handle width if specific, or override */
+    color: #FFFFFF !important;
+    text-align: center !important;
+    padding: 0 4px !important;
+  }
+
+  .figma-custom-row input[type="range"] {
+    background-color: #383838 !important;
+    border: none !important;
+    border-radius: 0 4px 4px 0 !important;
+    height: 28px !important;
+    padding: 0 8px !important;
+  }
+
+  .figma-custom-row input[type="range"]::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, #0887A0 0%, #0887A0 var(--progress, 0%), #444444 var(--progress, 0%), #444444 100%) !important;
+    height: 6px;
+    border-radius: 3px;
+    width: 100%;
+  }
+
+  .figma-custom-row input[type="range"]::-webkit-slider-thumb {
+    margin-top: -4.5px; /* (6 - 15) / 2 */
+    width: 15px !important;
+    height: 15px !important;
+    background: #E5E5E5 !important;
+    border: 3px solid #E5E5E5 !important;
+    box-shadow: none !important;
+  }
+
 </style>
 
 <div id="app">
@@ -562,12 +613,11 @@
   </div>
 
   <div class="section">
-    <label>Appearance</label>
+    <label style="margin-bottom: var(--spacing-sm);">Color</label>
     
     <!-- Fill Color -->
-    <div class="control-group row-between">
-      <label class="label-secondary" style="margin: 0;">Color</label>
-      <div class="color-swatch" id="fillColorSwatch" style="background-color: #000000;"></div>
+    <div class="control-group" style="margin-bottom: var(--spacing-md);">
+      <div class="color-swatch" id="fillColorSwatch" style="background-color: #000000; width: 100%;"></div>
     </div>
 
     <!-- Fill Color Picker Popover -->
@@ -590,7 +640,7 @@
     <!-- Corner Radius -->
     <div class="control-group">
       <label class="label-secondary">Corner Radius</label>
-      <div class="slider-row">
+      <div class="slider-row figma-custom-row">
         <input type="number" id="cornerRadiusInput" class="compact-input" value="0" min="0" max="100">
         <input type="range" id="cornerRadiusSlider" min="0" max="100" value="0">
       </div>
@@ -599,16 +649,17 @@
     <!-- Padding -->
     <div class="control-group">
       <label class="label-secondary">Padding</label>
-      <div class="slider-row">
+      <div class="slider-row figma-custom-row">
         <input type="number" id="paddingInput" class="compact-input" value="0" min="-20" max="100">
         <input type="range" id="paddingSlider" min="-20" max="100" value="0">
       </div>
     </div>
 
     <!-- Randomness -->
+    <!-- Randomness -->
     <div id="randomnessContainer" class="control-group">
       <label class="label-secondary">Randomness</label>
-      <div class="slider-row">
+      <div class="slider-row figma-custom-row">
         <input type="number" id="randomnessInput" class="compact-input" value="0" min="0" max="100">
         <input type="range" id="randomnessSlider" min="0" max="100" value="0">
       </div>
@@ -625,11 +676,12 @@
     
     <div id="strokeControls" class="stroke-panel">
       <!-- Color and Width Row -->
+      <!-- Color and Width Row -->
       <div class="stroke-row">
-        <div class="color-swatch" id="strokeColorSwatch" style="background-color: #FF0000;"></div>
-        <div class="stroke-input-group">
-           <label class="label-secondary" style="margin:0; white-space: nowrap;">Width</label>
+        <div class="color-swatch" id="strokeColorSwatch" style="background-color: #FFFFFF;"></div>
+        <div class="stroke-input-group figma-custom-row" style="display: flex; gap: var(--spacing-sm); flex: 1; align-items: center;">
            <input type="number" id="strokeWidth" value="1" min="1" max="100" class="compact-input">
+           <input type="range" id="strokeWidthSlider" min="1" max="100" value="1" style="flex: 1;">
         </div>
       </div>
 
@@ -1996,8 +2048,7 @@
               overflow: 'visible'
           } },
           url && (h("use", Object.assign({ xlinkHref: resolveSvgUrl(url) }, props.props))),
-          !url && (h("circle", { cx: cx, cy: cy, r: radius, fill: "none", "stroke-width": 2, stroke: "#000" })),
-          !url && (h("circle", { cx: cx, cy: cy, r: radius - 2, fill: props.fill, "stroke-width": 2, stroke: "#fff" }))));
+          !url && (h("circle", { cx: cx, cy: cy, r: radius, fill: props.fill, "stroke-width": 3, stroke: "#E5E5E5" }))));
   }
   IroHandle.defaultProps = {
       fill: 'none',
@@ -2029,7 +2080,7 @@
               borderRadius: cssValue(radius),
               // checkered bg to represent alpha
               background: "conic-gradient(#ccc 25%, #fff 0 50%, #ccc 0 75%, #fff 0)",
-              backgroundSize: '8px 8px'},
+              backgroundSize: '12px 12px'},
               rootStyles) }),
           h("div", { className: "IroSliderGradient", style: Object.assign({}, {position: 'absolute',
                   top: 0,
@@ -2497,7 +2548,7 @@ let strokeAlphaSlider = null;
 
 // Current color values
 let fillColor = { hex: '#000000', rgb: {r: 0, g: 0, b: 0}, hsl: {h: 0, s: 0, l: 0}, hsb: {h: 0, s: 0, v: 0}, alpha: 100 };
-let strokeColor = { hex: '#FF0000', rgb: {r: 255, g: 0, b: 0}, hsl: {h: 0, s: 100, l: 50}, hsb: {h: 0, s: 100, v: 100}, alpha: 100 };
+let strokeColor = { hex: '#FFFFFF', rgb: {r: 255, g: 255, b: 255}, hsl: {h: 0, s: 0, l: 100}, hsb: {h: 0, s: 0, v: 100}, alpha: 100 };
 
 // =====================================================
 // DOM ELEMENTS
@@ -2525,6 +2576,7 @@ const randomnessContainer = document.getElementById('randomnessContainer');
 const strokeEnabled = document.getElementById('strokeEnabled');
 const strokeControls = document.getElementById('strokeControls');
 const strokeWidth = document.getElementById('strokeWidth');
+const strokeWidthSlider = document.getElementById('strokeWidthSlider');
 const strokeAlign = document.getElementById('strokeAlign');
 const strokeJoin = document.getElementById('strokeJoin');
 const strokeCap = document.getElementById('strokeCap');
@@ -2783,13 +2835,13 @@ function initFillColorPicker() {
       width: 196,
       color: `rgba(${fillColor.rgb.r}, ${fillColor.rgb.g}, ${fillColor.rgb.b}, ${fillColor.alpha / 100})`,
       layout: [
-        { component: iro.ui.Box, options: { boxHeight: 140 } },
-        { component: iro.ui.Slider, options: { sliderType: 'hue' } },
-        { component: iro.ui.Slider, options: { sliderType: 'alpha' } }
+        { component: iro.ui.Box, options: { boxHeight: 140, borderWidth: 0 } },
+        { component: iro.ui.Slider, options: { sliderType: 'hue', borderWidth: 0, sliderSize: 17 } },
+        { component: iro.ui.Slider, options: { sliderType: 'alpha', borderWidth: 0, sliderSize: 17 } }
       ],
-      handleRadius: 9,
-      borderWidth: 0,
-      borderColor: '#444444'
+      handleRadius: 7,
+      "stroke-width": 3,
+      stroke: "#E5E5E5"
     });
   } catch (e) {
     console.error('Error creating fillColorPicker:', e);
@@ -2831,13 +2883,13 @@ function initStrokeColorPicker() {
     color: strokeColor.hex, // Note: strokeColor initially has alpha 100, but we should support it fully eventually
     color: `rgba(${strokeColor.rgb.r}, ${strokeColor.rgb.g}, ${strokeColor.rgb.b}, ${strokeColor.alpha / 100})`,
     layout: [
-      { component: iro.ui.Box, options: { boxHeight: 140 } },
-      { component: iro.ui.Slider, options: { sliderType: 'hue' } },
-      { component: iro.ui.Slider, options: { sliderType: 'alpha' } }
+      { component: iro.ui.Box, options: { boxHeight: 140, borderWidth: 0 } },
+      { component: iro.ui.Slider, options: { sliderType: 'hue', borderWidth: 0, sliderSize: 17 } },
+      { component: iro.ui.Slider, options: { sliderType: 'alpha', borderWidth: 0, sliderSize: 17 } }
     ],
-    handleRadius: 9,
+    handleRadius: 7,
     borderWidth: 0,
-    borderColor: '#444444'
+    borderColor: '#FFFFFF'
   });
 
   strokeColorPicker.on('color:change', (color) => {
@@ -2973,6 +3025,9 @@ document.querySelectorAll('.color-picker-popover').forEach(popover => {
 cornerRadiusSlider.oninput = updateCornerRadiusDisplay;
 paddingSlider.oninput = updatePaddingDisplay;
 randomnessSlider.oninput = updateRandomnessDisplay;
+strokeWidthSlider.oninput = () => {
+  strokeWidth.value = strokeWidthSlider.value;
+};
 
 cornerRadiusInput.oninput = () => {
   let val = parseInt(cornerRadiusInput.value) || 0;
@@ -3008,6 +3063,18 @@ randomnessInput.onchange = () => {
   val = Math.max(0, Math.min(100, val));
   randomnessInput.value = val;
   randomnessSlider.value = val;
+};
+
+strokeWidth.oninput = () => {
+    let val = parseInt(strokeWidth.value) || 1;
+    val = Math.max(1, Math.min(100, val));
+    if (strokeWidth.value !== '') strokeWidthSlider.value = val;
+};
+strokeWidth.onchange = () => {
+  let val = parseInt(strokeWidth.value) || 1;
+  val = Math.max(1, Math.min(100, val));
+  strokeWidth.value = val;
+  strokeWidthSlider.value = val;
 };
 
 strokeEnabled.onchange = toggleStrokeControls;
@@ -3071,7 +3138,34 @@ updateCornerRadiusDisplay();
 updatePaddingDisplay();
 updateRandomnessDisplay();
 setPreset('pdf-bar');
-initColorPickerInputs();
+  // Helper to update slider progress background
+  function updateSliderProgress(slider) {
+      const min = parseFloat(slider.min) || 0;
+      const max = parseFloat(slider.max) || 100;
+      const val = parseFloat(slider.value) || 0;
+      const percentage = ((val - min) / (max - min)) * 100;
+      slider.style.setProperty('--progress', `${percentage}%`);
+  }
+
+  // Initialize all custom sliders
+  document.querySelectorAll('.figma-custom-row input[type="range"]').forEach(slider => {
+      slider.addEventListener('input', () => updateSliderProgress(slider));
+      updateSliderProgress(slider); // Initial call
+      
+      // Listen for external updates (e.g. from number input)
+      const siblingInput = slider.parentElement.querySelector('input[type="number"]');
+      if (siblingInput) {
+            siblingInput.addEventListener('input', () => {
+                setTimeout(() => updateSliderProgress(slider), 0);
+            });
+            // Also update on change to be sure
+            siblingInput.addEventListener('change', () => {
+              setTimeout(() => updateSliderProgress(slider), 0);
+          });
+      }
+  });
+
+  initColorPickerInputs();
 
 const resizeObserver = new ResizeObserver((entries) => {
   for (let entry of entries) {
