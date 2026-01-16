@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Figma plugin for text redaction with multiple styles",
   "scripts": {
-    "build": "esbuild code.ts --bundle --outfile=dist/code.js",
+    "build": "node build_ui.js && esbuild code.ts --bundle --outfile=dist/code.js",
     "watch": "esbuild code.ts --bundle --outfile=dist/code.js --watch"
   },
   "devDependencies": {
