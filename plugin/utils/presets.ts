@@ -25,6 +25,7 @@ export interface RedactionStyle {
   strokeCap?: 'NONE' | 'ROUND' | 'SQUARE' | 'ARROW_LINES' | 'ARROW_EQUILATERAL';
   dashPattern?: ReadonlyArray<number>;
   randomness?: number;
+  chaos?: number;
   effects?: Effect[];
   rotationVariance?: number;
   heightVariance?: number;

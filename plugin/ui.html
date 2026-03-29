@@ -221,9 +221,12 @@
      box-shadow: 0 0 0 1px var(--figma-color-bg), 0 0 0 2px var(--figma-color-primary);
   }
 
-  /* Specific override for stroke to keep it round */
+  /* Specific override for stroke to keep it round and perfectly align height visually */
   #strokeColorSwatch {
     border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    margin: 2px; /* Offsets the 2px box-shadow so it doesn't clip, total visual height = 28px */
   }
 
   /* Color Picker Popover */
@@ -422,6 +425,27 @@
   
   input[type="range"]:active::-webkit-slider-thumb {
     transform: scale(0.95);
+  }
+
+  /* Visibility Toggle (Eye Icon) */
+  .visibility-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--figma-color-icon);
+    transition: background-color 0.1s ease, color 0.1s ease;
+  }
+  
+  .visibility-toggle:hover {
+    background-color: var(--figma-color-bg-hover);
+  }
+  
+  .visibility-toggle.disabled {
+    color: var(--figma-color-icon-tertiary, var(--figma-color-text-tertiary));
   }
 
   /* Stroke Controls */
@@ -656,22 +680,38 @@
     </div>
 
     <!-- Randomness -->
-    <!-- Randomness -->
     <div id="randomnessContainer" class="control-group">
-      <label class="label-secondary">Randomness</label>
+      <label class="label-secondary">Random</label>
       <div class="slider-row figma-custom-row">
         <input type="number" id="randomnessInput" class="compact-input" value="0" min="0" max="100">
         <input type="range" id="randomnessSlider" min="0" max="100" value="0">
       </div>
     </div>
+      
+    <!-- Chaos -->
+    <div id="chaosContainer" class="control-group">
+      <label class="label-secondary">Random Variation</label>
+      <div class="slider-row figma-custom-row">
+        <input type="number" id="chaosInput" class="compact-input" value="50" min="0" max="100">
+        <input type="range" id="chaosSlider" min="0" max="100" value="50">
+      </div>
+    </div>
   </div>
 
   <div class="section">
-    <div class="checkbox-wrapper">
-      <label style="display: flex; align-items: center; width: 100%;">
-          <span style="flex: 1; font-weight: var(--font-weight-bold); font-size: var(--font-size-small);">Stroke</span>
-          <input type="checkbox" id="strokeEnabled">
-      </label>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--spacing-sm);">
+      <span style="font-weight: var(--font-weight-bold); font-size: var(--font-size-small);">Stroke</span>
+      <div id="strokeEnabled" class="visibility-toggle disabled" title="Toggle Stroke">
+        <svg class="icon-visible" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style="display: none;">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M8 4.5C4.9431 4.5 2.37877 6.44426 1.05035 9C2.37877 11.5557 4.9431 13.5 8 13.5C11.0569 13.5 13.6212 11.5557 14.9496 9C13.6212 6.44426 11.0569 4.5 8 4.5ZM0.245229 9C1.65082 5.92203 4.53603 3.5 8 3.5C11.464 3.5 14.3492 5.92203 15.7548 9C14.3492 12.078 11.464 14.5 8 14.5C4.53603 14.5 1.65082 12.078 0.245229 9ZM8 11.5C9.38071 11.5 10.5 10.3807 10.5 9C10.5 7.61929 9.38071 6.5 8 6.5C6.61929 6.5 5.5 7.61929 5.5 9C5.5 10.3807 6.61929 11.5 8 11.5ZM9.5 9C9.5 9.82843 8.82843 10.5 8 10.5C7.17157 10.5 6.5 9.82843 6.5 9C6.5 8.17157 7.17157 7.5 8 7.5C8.82843 7.5 9.5 8.17157 9.5 9Z"/>
+        </svg>
+        <svg class="icon-hidden" width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M2.5 8C2.5 8 5.5 11.5 8 11.5C10.5 11.5 13.5 8 13.5 8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 11.5V13.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M11 10.5L12 12.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 10.5L4 12.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
     </div>
     
     <div id="strokeControls" class="stroke-panel">
@@ -2539,6 +2579,7 @@
 // STATE
 // =====================================================
 let currentPresetId = 'pdf-bar';
+let isStrokeEnabled = false;
 
 // Color picker instances and state
 let fillColorPicker = null;
@@ -2572,6 +2613,10 @@ const paddingInput = document.getElementById('paddingInput');
 const randomnessSlider = document.getElementById('randomnessSlider');
 const randomnessInput = document.getElementById('randomnessInput');
 const randomnessContainer = document.getElementById('randomnessContainer');
+
+const chaosSlider = document.getElementById('chaosSlider');
+const chaosInput = document.getElementById('chaosInput');
+const chaosContainer = document.getElementById('chaosContainer');
 
 const strokeEnabled = document.getElementById('strokeEnabled');
 const strokeControls = document.getElementById('strokeControls');
@@ -2949,8 +2994,12 @@ const updateRandomnessDisplay = () => {
   randomnessInput.value = randomnessSlider.value;
 };
 
+const updateChaosDisplay = () => {
+  chaosInput.value = chaosSlider.value;
+};
+
 const toggleStrokeControls = () => {
-  strokeControls.style.display = strokeEnabled.checked ? 'block' : 'none';
+  strokeControls.style.display = isStrokeEnabled ? 'block' : 'none';
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
 };
 
@@ -2983,13 +3032,8 @@ const setPreset = (presetId) => {
     }
   });
 
-  if (presetId.includes('marker')) {
-    randomnessContainer.style.display = 'block';
-  } else {
-    randomnessContainer.style.display = 'none';
-    randomnessSlider.value = 0;
-    updateRandomnessDisplay();
-  }
+  // Removed visibility/disabling conditionally. 
+  // All styles now support randomness and chaos.
   
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
 };
@@ -3025,6 +3069,7 @@ document.querySelectorAll('.color-picker-popover').forEach(popover => {
 cornerRadiusSlider.oninput = updateCornerRadiusDisplay;
 paddingSlider.oninput = updatePaddingDisplay;
 randomnessSlider.oninput = updateRandomnessDisplay;
+chaosSlider.oninput = updateChaosDisplay;
 strokeWidthSlider.oninput = () => {
   strokeWidth.value = strokeWidthSlider.value;
 };
@@ -3065,6 +3110,18 @@ randomnessInput.onchange = () => {
   randomnessSlider.value = val;
 };
 
+chaosInput.oninput = () => {
+    let val = parseInt(chaosInput.value) || 0;
+    val = Math.max(0, Math.min(100, val));
+    if (chaosInput.value !== '') chaosSlider.value = val;
+};
+chaosInput.onchange = () => {
+  let val = parseInt(chaosInput.value) || 0;
+  val = Math.max(0, Math.min(100, val));
+  chaosInput.value = val;
+  chaosSlider.value = val;
+};
+
 strokeWidth.oninput = () => {
     let val = parseInt(strokeWidth.value) || 1;
     val = Math.max(1, Math.min(100, val));
@@ -3077,7 +3134,19 @@ strokeWidth.onchange = () => {
   strokeWidthSlider.value = val;
 };
 
-strokeEnabled.onchange = toggleStrokeControls;
+strokeEnabled.onclick = () => {
+  isStrokeEnabled = !isStrokeEnabled;
+  if (!isStrokeEnabled) {
+    strokeEnabled.classList.add('disabled');
+    strokeEnabled.querySelector('.icon-visible').style.display = 'none';
+    strokeEnabled.querySelector('.icon-hidden').style.display = 'block';
+  } else {
+    strokeEnabled.classList.remove('disabled');
+    strokeEnabled.querySelector('.icon-visible').style.display = 'block';
+    strokeEnabled.querySelector('.icon-hidden').style.display = 'none';
+  }
+  toggleStrokeControls();
+};
 
 // Preset buttons
 presetBtns.forEach(btn => {
@@ -3089,7 +3158,7 @@ redactBtn.onclick = () => {
   const rgb = fillColor.rgb;
   const opacity = fillColor.alpha / 100;
   
-  const strokeOptions = strokeEnabled.checked ? {
+  const strokeOptions = isStrokeEnabled ? {
     enabled: true,
     color: strokeColor.hex,
     width: parseInt(strokeWidth.value),
@@ -3109,7 +3178,8 @@ redactBtn.onclick = () => {
         cornerRadius: parseInt(cornerRadiusSlider.value),
         padding: parseInt(paddingSlider.value),
         stroke: strokeOptions,
-        randomness: parseInt(randomnessSlider.value)
+        randomness: parseInt(randomnessSlider.value),
+        chaos: parseInt(chaosSlider.value)
       }
     } 
   }, '*');
@@ -3137,6 +3207,7 @@ window.onmessage = event => {
 updateCornerRadiusDisplay();
 updatePaddingDisplay();
 updateRandomnessDisplay();
+updateChaosDisplay();
 setPreset('pdf-bar');
   // Helper to update slider progress background
   function updateSliderProgress(slider) {

@@ -1,22 +1,14 @@
-Dropdown styling improvements.
-
-random angles for sides of marker rectangles to more accurately simulate hand-drawn markers. ENSURE THIS IS ACTUALLY RANDOM WHEN APPLIED
-
-Make sure randomness is actually random
+Sides of marker rectangles to more accurately simulate hand-drawn markers
 
 Figure out Label Block
 
 heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping
 
-Set Default slider settings for each style.
-
-Default stroke settings for all styles (Width and color and position) (WORKING ALREADY?)
-
-Review negative/positive padding amount limits
+Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
 
 True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF
 
-Optimize Plugin (Speed? etc)
+Optimize Plugin (Speed? Redundant code? etc)
 
 check all actions in console for any errors
 

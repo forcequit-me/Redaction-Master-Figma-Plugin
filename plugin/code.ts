@@ -94,9 +94,13 @@ figma.ui.onmessage = async (msg) => {
         }
       }
 
-      // Restrict randomness to Marker styles only
-      if (options.randomness !== undefined && presetId.includes('marker')) {
+      // Apply randomness and chaos to all styles if specified
+      if (options.randomness !== undefined) {
         preset.style.randomness = options.randomness;
+      }
+
+      if (options.chaos !== undefined) {
+        preset.style.chaos = options.chaos;
       }
     }
 

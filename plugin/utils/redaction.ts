@@ -1,5 +1,55 @@
 import { RedactionPreset, RedactionStyle } from './presets';
 
+let randomHistory: number[] = [];
+export function getSpacedRandom(chaosLevel: number = 50): number {
+  let r = 0;
+  let isValid = false;
+  let attempts = 0;
+  
+  // Scale the variance requirement based on the Chaos UI slider (0-100)
+  // At 50 (default), this evaluates to 10-25% spacing
+  const chaosFactor = chaosLevel / 100;
+  let initialSpacing = (0.20 + (Math.random() * 0.30)) * chaosFactor;
+  let requiredSpacing = initialSpacing;
+  
+  while (!isValid && attempts < 100) {
+    r = Math.random();
+    attempts++;
+    isValid = true;
+    
+    // Reduce spacing requirement if we're struggling. 
+    if (attempts > 20) requiredSpacing = initialSpacing * 0.5; // Halve it
+    if (attempts > 40) requiredSpacing = 0; // Drop spacing constraint entirely
+    
+    // Constraint 1: Must be at least requiredSpacing away from ALL tracked past values
+    for (const pastVal of randomHistory) {
+      if (Math.abs(r - pastVal) < requiredSpacing) {
+        isValid = false;
+        break;
+      }
+    }
+    
+    // Constraint 2: No more than two values on the same side (left vs right rotation)
+    if (isValid && randomHistory.length >= 2) {
+      const isLeft = r < 0.5;
+      const historyLeft1 = randomHistory[randomHistory.length - 2] < 0.5;
+      const historyLeft2 = randomHistory[randomHistory.length - 1] < 0.5;
+      
+      if (historyLeft1 === historyLeft2 && isLeft === historyLeft1) {
+        isValid = false; 
+      }
+    }
+  }
+  
+  // Maintain history of the last THREE values to prevent A-B-A oscillation
+  randomHistory.push(r);
+  if (randomHistory.length > 3) {
+    randomHistory.shift();
+  }
+  
+  return r;
+}
+
 export interface TextRange {
   node: TextNode;
   start: number;
@@ -118,12 +168,12 @@ function applyPartialRedaction(
   rect.cornerRadius = style.cornerRadius;
   
   if (style.rotationVariance) {
-    const rotation = (Math.random() - 0.5) * 2 * style.rotationVariance;
+    const rotation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
     rect.rotation = rotation;
   }
   
   if (style.heightVariance) {
-    const heightVariation = (Math.random() - 0.5) * 2 * style.heightVariance;
+    const heightVariation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
     const newHeight = rect.height + heightVariation;
     rect.resize(rect.width, newHeight);
   }
@@ -499,7 +549,7 @@ function createRedactionRect(textNode: TextNode, style: RedactionStyle): SceneNo
     // But SVG path data is just string.
     
     // Let's define the 4 corners of the box
-    const variance = (val: number) => (Math.random() - 0.5) * val * (style.randomness! / 100);
+    const variance = (val: number) => (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * val * (style.randomness! / 100);
     const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1; // Max jitter 10% of size or based on randomness
     
     // Corner points
@@ -540,7 +590,7 @@ function createRedactionRect(textNode: TextNode, style: RedactionStyle): SceneNo
     // Rotation
     if (style.randomness) {
        // Apply random rotation to the node itself for extra messiness
-       vector.rotation = (Math.random() - 0.5) * (style.randomness / 2); 
+       vector.rotation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * (style.randomness / 2); 
     }
 
     return vector;
@@ -560,17 +610,17 @@ function createRedactionRect(textNode: TextNode, style: RedactionStyle): SceneNo
   rect.cornerRadius = style.cornerRadius;
   
   if (style.rotationVariance) {
-    const rotation = (Math.random() - 0.5) * 2 * style.rotationVariance;
+    const rotation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
     rect.rotation = rotation;
   }
   
   // Also apply generic randomness rotation to rects if set
   if (style.randomness) {
-      rect.rotation = (Math.random() - 0.5) * (style.randomness / 2);
+      rect.rotation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * (style.randomness / 2);
   }
   
   if (style.heightVariance) {
-    const heightVariation = (Math.random() - 0.5) * 2 * style.heightVariance;
+    const heightVariation = (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
     const newHeight = rect.height + heightVariation;
     rect.resize(rect.width, newHeight);
   }

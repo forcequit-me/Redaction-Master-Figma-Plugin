@@ -1,6 +1,43 @@
 "use strict";
 (() => {
   // utils/redaction.ts
+  var randomHistory = [];
+  function getSpacedRandom(chaosLevel = 50) {
+    let r = 0;
+    let isValid = false;
+    let attempts = 0;
+    const chaosFactor = chaosLevel / 100;
+    let initialSpacing = (0.2 + Math.random() * 0.3) * chaosFactor;
+    let requiredSpacing = initialSpacing;
+    while (!isValid && attempts < 100) {
+      r = Math.random();
+      attempts++;
+      isValid = true;
+      if (attempts > 20)
+        requiredSpacing = initialSpacing * 0.5;
+      if (attempts > 40)
+        requiredSpacing = 0;
+      for (const pastVal of randomHistory) {
+        if (Math.abs(r - pastVal) < requiredSpacing) {
+          isValid = false;
+          break;
+        }
+      }
+      if (isValid && randomHistory.length >= 2) {
+        const isLeft = r < 0.5;
+        const historyLeft1 = randomHistory[randomHistory.length - 2] < 0.5;
+        const historyLeft2 = randomHistory[randomHistory.length - 1] < 0.5;
+        if (historyLeft1 === historyLeft2 && isLeft === historyLeft1) {
+          isValid = false;
+        }
+      }
+    }
+    randomHistory.push(r);
+    if (randomHistory.length > 3) {
+      randomHistory.shift();
+    }
+    return r;
+  }
   function applyRedaction(textNode, preset, textRange) {
     const { textMode, style } = preset;
     if (textRange) {
@@ -76,11 +113,11 @@
     rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
     rect.cornerRadius = style.cornerRadius;
     if (style.rotationVariance) {
-      const rotation = (Math.random() - 0.5) * 2 * style.rotationVariance;
+      const rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
       rect.rotation = rotation;
     }
     if (style.heightVariance) {
-      const heightVariation = (Math.random() - 0.5) * 2 * style.heightVariance;
+      const heightVariation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
       const newHeight = rect.height + heightVariation;
       rect.resize(rect.width, newHeight);
     }
@@ -342,7 +379,7 @@
     const clampedHeight = Math.max(0.01, height + padding.top + padding.bottom);
     if (style.randomness && style.randomness > 0) {
       const vector = figma.createVector();
-      const variance = (val) => (Math.random() - 0.5) * val * (style.randomness / 100);
+      const variance = (val) => (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * val * (style.randomness / 100);
       const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1;
       const p1 = { x: 0 + variance(maxJitter), y: 0 + variance(maxJitter) };
       const p2 = { x: clampedWidth + variance(maxJitter), y: 0 + variance(maxJitter) };
@@ -371,7 +408,7 @@
           vector.dashPattern = style.dashPattern;
       }
       if (style.randomness) {
-        vector.rotation = (Math.random() - 0.5) * (style.randomness / 2);
+        vector.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * (style.randomness / 2);
       }
       return vector;
     }
@@ -382,14 +419,14 @@
     rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
     rect.cornerRadius = style.cornerRadius;
     if (style.rotationVariance) {
-      const rotation = (Math.random() - 0.5) * 2 * style.rotationVariance;
+      const rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
       rect.rotation = rotation;
     }
     if (style.randomness) {
-      rect.rotation = (Math.random() - 0.5) * (style.randomness / 2);
+      rect.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * (style.randomness / 2);
     }
     if (style.heightVariance) {
-      const heightVariation = (Math.random() - 0.5) * 2 * style.heightVariance;
+      const heightVariation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
       const newHeight = rect.height + heightVariation;
       rect.resize(rect.width, newHeight);
     }
@@ -535,8 +572,11 @@
             delete preset.style.strokeColor;
           }
         }
-        if (options.randomness !== void 0 && presetId.includes("marker")) {
+        if (options.randomness !== void 0) {
           preset.style.randomness = options.randomness;
+        }
+        if (options.chaos !== void 0) {
+          preset.style.chaos = options.chaos;
         }
       }
       const selection = figma.currentPage.selection;

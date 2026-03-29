@@ -35,7 +35,6 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
 │   ├── utils/                
 │   │   ├── presets.ts        # Redaction preset configurations
 │   │   └── redaction.ts      # Geometry and redaction logic
-│   └── README.md             # Plugin-specific README
 ├── .TODO                      # Development roadmap
 └── Release_Guide.md           # Instructions for publishing
 ```
@@ -50,7 +49,8 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
 
 ## Development
 
-Detailed development notes and build scripts can be found in [plugin/README.md](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/plugin/README.md).
+This section is under construction.
+
 
 ## Documentation
 
