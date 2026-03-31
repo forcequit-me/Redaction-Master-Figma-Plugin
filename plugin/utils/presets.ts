@@ -68,8 +68,8 @@ export const PRESETS: RedactionPreset[] = [
     }
   },
   {
-    id: 'label-negative',
-    name: 'Label Block (Negative)',
+    id: 'highlighter',
+    name: 'Highlighter',
     category: 'digital',
     textMode: 'negative',
     style: {

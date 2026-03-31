@@ -7,7 +7,7 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
 - **Built-in Presets**: Quick-access buttons for standard redaction workflows:
   - **PDF Black Bar**: The classic digital redaction look.
   - **Marker Redaction**: Organic, human-style strokes with adjustable randomness.
-  - **Label Block (Negative)**: Secure blocks that sit behind text, preserving readability while masking content.
+  - **Highlighter**: Secure blocks that sit behind text, preserving readability while masking content.
 - **Advanced Appearance Controls**:
   - **Color & Opacity**: Full hex and transparency control for all redaction types.
   - **Corner Radius**: Smooth out blocks for a modern appearance.

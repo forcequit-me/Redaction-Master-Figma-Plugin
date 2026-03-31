@@ -33,418 +33,281 @@
       }
     }
     randomHistory.push(r);
-    if (randomHistory.length > 3) {
+    if (randomHistory.length > 3)
       randomHistory.shift();
-    }
     return r;
   }
   function applyRedaction(textNode, preset, textRange) {
     const { textMode, style } = preset;
-    if (textRange) {
-      applyPartialRedaction(textNode, preset, textRange);
-    } else {
-      switch (textMode) {
-        case "hidden":
-          applyHiddenMode(textNode, style);
-          break;
-        case "visible":
-          applyVisibleMode(textNode, style);
-          break;
-        case "negative":
-          applyNegativeMode(textNode, style);
-          break;
-        case "outline":
-          applyOutlineMode(textNode, style);
-          break;
-      }
-    }
-  }
-  function applyPartialRedaction(textNode, preset, textRange) {
-    const { style, textMode } = preset;
-    const bbox = getTextRangeBoundingBox(textNode, textRange.start, textRange.end);
-    if (!bbox) {
-      applyHiddenMode(textNode, style);
+    if (textMode === "outline") {
+      textNode.textDecoration = figma.mixed;
       return;
     }
-    const rect = figma.createRectangle();
+    const start = textRange ? textRange.start : 0;
+    const end = textRange ? textRange.end : textNode.characters.length;
+    applyPartialRedaction(textNode, preset, start, end);
+  }
+  function applyPartialRedaction(textNode, preset, start, end) {
+    const { style, textMode } = preset;
+    const boxes = getTextRangeBoundingBoxes(textNode, start, end);
+    if (!boxes || boxes.length === 0) {
+      return;
+    }
+    const parent = textNode.parent;
+    if (!parent)
+      return;
+    const nodeIndex = parent.children.indexOf(textNode);
+    if (nodeIndex === -1)
+      return;
+    const rects = [];
     const { padding } = style;
-    let fontSize = 12;
-    let lineHeight = 14;
-    if (textNode.fontSize !== figma.mixed) {
-      fontSize = textNode.fontSize;
-    }
-    if (textNode.textAutoResize === "WIDTH_AND_HEIGHT" && !textNode.characters.includes("\n")) {
-      lineHeight = textNode.height;
-    } else if (textNode.lineHeight !== figma.mixed) {
-      const lh = textNode.lineHeight;
-      if (lh.unit === "PIXELS") {
-        lineHeight = lh.value;
-      } else if (lh.unit === "PERCENT") {
-        lineHeight = fontSize * (lh.value / 100);
+    for (const bbox of boxes) {
+      const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
+      const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
+      if (style.randomness && style.randomness > 0) {
+        const vector = figma.createVector();
+        const variance = (val) => (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * val * (style.randomness / 100);
+        const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1;
+        const p1 = { x: 0 + variance(maxJitter), y: 0 + variance(maxJitter) };
+        const p2 = { x: clampedWidth + variance(maxJitter), y: 0 + variance(maxJitter) };
+        const p3 = { x: clampedWidth + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
+        const p4 = { x: 0 + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
+        const pathData = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y} L ${p3.x} ${p3.y} L ${p4.x} ${p4.y} Z`;
+        vector.vectorPaths = [{ windingRule: "NONZERO", data: pathData }];
+        vector.x = bbox.x - padding.left;
+        vector.y = bbox.y - padding.top;
+        vector.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
+        if (style.cornerRadius)
+          vector.cornerRadius = style.cornerRadius;
+        if (style.strokeWeight && style.strokeColor) {
+          vector.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+          vector.strokeWeight = style.strokeWeight;
+          vector.strokeAlign = style.strokeAlign || "CENTER";
+          if (style.strokeJoin)
+            vector.strokeJoin = style.strokeJoin;
+          if (style.strokeCap)
+            vector.strokeCap = style.strokeCap;
+          if (style.dashPattern)
+            vector.dashPattern = style.dashPattern;
+        }
+        vector.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * (style.randomness / 2);
+        rects.push(vector);
       } else {
-        lineHeight = fontSize * 1.2;
-      }
-    } else {
-      const startCharIndex = textRange.start;
-      const segments = textNode.getStyledTextSegments(["fontSize", "lineHeight"], startCharIndex, startCharIndex + 1);
-      if (segments.length > 0) {
-        const s = segments[0];
-        if (typeof s.fontSize === "number") {
-          fontSize = s.fontSize;
+        const rect = figma.createRectangle();
+        rect.resize(clampedWidth, clampedHeight);
+        rect.x = bbox.x - padding.left;
+        rect.y = bbox.y - padding.top;
+        rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
+        if (style.cornerRadius)
+          rect.cornerRadius = style.cornerRadius;
+        if (style.rotationVariance) {
+          rect.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
         }
-        if (s.lineHeight && typeof s.lineHeight === "object" && s.lineHeight.unit !== "AUTO") {
-          if (s.lineHeight.unit === "PIXELS") {
-            lineHeight = s.lineHeight.value;
-          } else if (s.lineHeight.unit === "PERCENT") {
-            lineHeight = fontSize * (s.lineHeight.value / 100);
-          }
-        } else {
-          lineHeight = fontSize * 1.2;
+        if (style.heightVariance) {
+          const heightVariation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
+          rect.resize(rect.width, rect.height + heightVariation);
         }
-      }
-    }
-    const contentHeight = Math.max(bbox.height, lineHeight);
-    const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
-    const clampedHeight = Math.max(0.01, contentHeight + padding.top + padding.bottom);
-    rect.resize(clampedWidth, clampedHeight);
-    rect.x = bbox.x - padding.left;
-    const verticalCorrection = (contentHeight - bbox.height) / 2;
-    rect.y = bbox.y - padding.top - verticalCorrection;
-    rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
-    rect.cornerRadius = style.cornerRadius;
-    if (style.rotationVariance) {
-      const rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
-      rect.rotation = rotation;
-    }
-    if (style.heightVariance) {
-      const heightVariation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
-      const newHeight = rect.height + heightVariation;
-      rect.resize(rect.width, newHeight);
-    }
-    if (style.effects) {
-      rect.effects = style.effects;
-    }
-    if (style.strokeWeight && style.strokeColor) {
-      rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
-      rect.strokeWeight = style.strokeWeight;
-      rect.strokeAlign = style.strokeAlign || "CENTER";
-      if (style.strokeJoin)
-        rect.strokeJoin = style.strokeJoin;
-      if (style.strokeCap)
-        rect.strokeCap = style.strokeCap;
-      if (style.dashPattern)
-        rect.dashPattern = style.dashPattern;
-    }
-    const parent = textNode.parent;
-    if (parent) {
-      const index = parent.children.indexOf(textNode);
-      if (index !== -1) {
-        if (textMode === "negative") {
-          parent.insertChild(index, rect);
-          if (style.textColor) {
-            textNode.setRangeFills(textRange.start, textRange.end, [{
-              type: "SOLID",
-              color: style.textColor,
-              opacity: style.textOpacity || 1
-            }]);
-          }
-        } else {
-          parent.insertChild(index + 1, rect);
+        if (style.effects)
+          rect.effects = style.effects;
+        if (style.strokeWeight && style.strokeColor) {
+          rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+          rect.strokeWeight = style.strokeWeight;
+          rect.strokeAlign = style.strokeAlign || "CENTER";
+          if (style.strokeJoin)
+            rect.strokeJoin = style.strokeJoin;
+          if (style.strokeCap)
+            rect.strokeCap = style.strokeCap;
+          if (style.dashPattern)
+            rect.dashPattern = style.dashPattern;
         }
-      } else {
-        parent.appendChild(rect);
+        rects.push(rect);
       }
     }
-  }
-  function getTextRangeBoundingBox(textNode, start, end) {
-    const selectedText = textNode.characters.substring(start, end);
-    if (selectedText.length === 0) {
-      return null;
-    }
-    const textAlign = textNode.textAlignHorizontal;
-    const nodeWidth = textNode.width;
-    const fullText = textNode.characters;
-    const tempNode = textNode.clone();
-    tempNode.visible = false;
-    const parent = textNode.parent;
-    if (parent) {
-      try {
-        parent.appendChild(tempNode);
-      } catch (err) {
-        console.warn("Could not append temp node for measurement", err);
-      }
-    }
-    const measureNode = textNode.clone();
-    measureNode.visible = false;
-    measureNode.textAutoResize = "WIDTH_AND_HEIGHT";
-    measureNode.textAlignHorizontal = "LEFT";
-    if (parent) {
-      try {
-        parent.appendChild(measureNode);
-      } catch (err) {
-      }
-    }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    try {
-      tempNode.characters = fullText;
-      const simHeight = tempNode.height;
-      const realHeight = textNode.height;
-      let widthBuffer = 1;
-      if (simHeight > realHeight + 2) {
-        widthBuffer = 15;
-      }
-      const lineStarts = [0];
-      let prevHeight = 0;
-      let lastWordStart = 0;
-      for (let i = 0; i < fullText.length; i++) {
-        const char = fullText[i];
-        if (i > 0) {
-          const prevChar = fullText[i - 1];
-          if (prevChar === " " || prevChar === "-") {
-            lastWordStart = i;
-          }
-        }
-        tempNode.characters = fullText.substring(0, i + 1);
-        const h = tempNode.height;
-        if (char === "\n") {
-          if (i + 1 < fullText.length) {
-            lineStarts.push(i + 1);
-            lastWordStart = i + 1;
-          }
-          prevHeight = h;
-          continue;
-        }
-        const isAutoWidth = textNode.textAutoResize === "WIDTH_AND_HEIGHT";
-        if (!isAutoWidth && i > 0 && h > prevHeight + 0.1 && fullText[i - 1] !== "\n") {
-          let potentialLineStart = i;
-          const currentLineStart = lineStarts[lineStarts.length - 1];
-          if (lastWordStart > currentLineStart && i > lastWordStart) {
-            potentialLineStart = lastWordStart;
-          }
-          const lineTextToCheck = fullText.substring(currentLineStart, i + 1);
-          measureNode.characters = lineTextToCheck;
-          let localBuffer = widthBuffer;
-          if (i + 1 >= fullText.length || fullText[i + 1] === "\n") {
-            if (simHeight > realHeight + 2) {
-              localBuffer = Math.max(localBuffer, nodeWidth * 0.25 + 50);
-            }
-          }
-          if (measureNode.width <= nodeWidth + localBuffer) {
-          } else {
-            lineStarts.push(potentialLineStart);
-          }
-        }
-        prevHeight = h;
-      }
-      const getLineForChar = (charIndex) => {
-        for (let l = lineStarts.length - 1; l >= 0; l--) {
-          if (charIndex >= lineStarts[l]) {
-            const lineStart = lineStarts[l];
-            const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
-            return { lineIndex: l, lineStart, lineEnd };
-          }
-        }
-        return { lineIndex: 0, lineStart: 0, lineEnd: fullText.length };
-      };
-      const getLineText = (lineStart, lineEnd) => {
-        let text = fullText.substring(lineStart, lineEnd);
-        if (text.endsWith("\n")) {
-          text = text.slice(0, -1);
-        }
-        return text;
-      };
-      const getAlignmentOffset = (lineText) => {
-        if (textAlign === "LEFT")
-          return 0;
-        const visualText = lineText.replace(/\s+$/, "");
-        measureNode.characters = visualText;
-        const lineWidth = measureNode.width;
-        if (textAlign === "CENTER") {
-          return (nodeWidth - lineWidth) / 2;
-        } else if (textAlign === "RIGHT") {
-          return nodeWidth - lineWidth;
-        }
-        return 0;
-      };
-      const lineHeights = [];
-      let currentY = 0;
-      const paragraphSpacing = textNode.paragraphSpacing !== figma.mixed ? textNode.paragraphSpacing : 0;
-      for (let l = 0; l < lineStarts.length; l++) {
-        const lineStart = lineStarts[l];
-        const lineEnd = l + 1 < lineStarts.length ? lineStarts[l + 1] : fullText.length;
-        let lineText = fullText.substring(lineStart, lineEnd);
-        if (lineText.endsWith("\n")) {
-          lineText = lineText.slice(0, -1);
-        }
-        measureNode.characters = lineText || " ";
-        const h = measureNode.height;
-        currentY += h;
-        if (fullText.substring(lineStart, lineEnd).endsWith("\n")) {
-          currentY += paragraphSpacing;
-        }
-        lineHeights.push(currentY);
-      }
-      for (let i = start; i < end; i++) {
-        const char = fullText[i];
-        if (char === "\n")
-          continue;
-        const { lineIndex, lineStart, lineEnd } = getLineForChar(i);
-        const lineText = getLineText(lineStart, lineEnd);
-        const alignOffset = getAlignmentOffset(lineText);
-        const textBeforeChar = fullText.substring(lineStart, i);
-        const textIncludingChar = fullText.substring(lineStart, i + 1);
-        measureNode.characters = textBeforeChar;
-        const xStart = alignOffset + measureNode.width;
-        measureNode.characters = textIncludingChar;
-        const xEnd = alignOffset + measureNode.width;
-        const yBottom = lineHeights[lineIndex];
-        measureNode.characters = lineText || "X";
-        const lineHeight = measureNode.height;
-        const yTop = yBottom - lineHeight;
-        if (xEnd >= xStart) {
-          if (minX > xStart)
-            minX = xStart;
-          if (maxX < xEnd)
-            maxX = xEnd;
-          if (minY > yTop)
-            minY = yTop;
-          if (maxY < yBottom)
-            maxY = yBottom;
-        }
-      }
-    } catch (error) {
-      console.warn("Error calculating multiline bbox", error);
-    } finally {
-      tempNode.remove();
-      measureNode.remove();
-    }
-    if (minX === Infinity)
-      return null;
-    return {
-      x: textNode.x + minX,
-      y: textNode.y + minY,
-      width: maxX - minX,
-      height: maxY - minY
-    };
-  }
-  function applyHiddenMode(textNode, style) {
-    const rect = createRedactionRect(textNode, style);
-    const parent = textNode.parent;
-    if (parent) {
-      const index = parent.children.indexOf(textNode);
-      if (index !== -1) {
-        parent.insertChild(index + 1, rect);
-      } else {
-        parent.appendChild(rect);
-      }
-    }
-  }
-  function applyVisibleMode(textNode, style) {
-    const rect = createRedactionRect(textNode, style);
-    const parent = textNode.parent;
-    if (parent) {
-      const textIndex = parent.children.indexOf(textNode);
-      if (textIndex !== -1) {
-        parent.insertChild(textIndex, rect);
-      } else {
-        parent.appendChild(rect);
-      }
-    }
-  }
-  function applyNegativeMode(textNode, style) {
-    const rect = createRedactionRect(textNode, style);
-    const parent = textNode.parent;
-    if (parent) {
-      const textIndex = parent.children.indexOf(textNode);
-      if (textIndex !== -1) {
-        parent.insertChild(textIndex, rect);
-      } else {
-        parent.appendChild(rect);
+    if (textMode === "negative") {
+      for (const r of rects) {
+        parent.insertChild(nodeIndex, r);
       }
       if (style.textColor) {
-        textNode.fills = [{ type: "SOLID", color: style.textColor, opacity: style.textOpacity || 1 }];
+        textNode.setRangeFills(start, end, [{
+          type: "SOLID",
+          color: style.textColor,
+          opacity: style.textOpacity || 1
+        }]);
+      }
+    } else {
+      for (const r of rects) {
+        parent.insertChild(nodeIndex + 1, r);
       }
     }
   }
-  function applyOutlineMode(textNode, style) {
-    textNode.textDecoration = figma.mixed;
-  }
-  function createRedactionRect(textNode, style) {
-    const { x, y, width, height } = textNode;
-    const { padding } = style;
-    const clampedWidth = Math.max(0.01, width + padding.left + padding.right);
-    const clampedHeight = Math.max(0.01, height + padding.top + padding.bottom);
-    if (style.randomness && style.randomness > 0) {
-      const vector = figma.createVector();
-      const variance = (val) => (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * val * (style.randomness / 100);
-      const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1;
-      const p1 = { x: 0 + variance(maxJitter), y: 0 + variance(maxJitter) };
-      const p2 = { x: clampedWidth + variance(maxJitter), y: 0 + variance(maxJitter) };
-      const p3 = { x: clampedWidth + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
-      const p4 = { x: 0 + variance(maxJitter), y: clampedHeight + variance(maxJitter) };
-      const pathData = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y} L ${p3.x} ${p3.y} L ${p4.x} ${p4.y} Z`;
-      vector.vectorPaths = [{
-        windingRule: "NONZERO",
-        data: pathData
-      }];
-      vector.x = x - padding.left;
-      vector.y = y - padding.top;
-      vector.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
-      if (style.cornerRadius) {
-        vector.cornerRadius = style.cornerRadius;
+  function getTextRangeBoundingBoxes(textNode, start, end) {
+    const fullText = textNode.characters;
+    if (start >= end || !fullText || fullText.length === 0)
+      return [];
+    const parent = textNode.parent;
+    if (!parent)
+      return [];
+    const lineBoxes = [];
+    const isAutoWidth = textNode.textAutoResize === "WIDTH_AND_HEIGHT";
+    const lineStarts = [0];
+    let currentHeight = -1;
+    for (let i = 1; i <= fullText.length; i++) {
+      const prevChar = fullText[i - 1];
+      if (i === fullText.length || prevChar === "\n" || prevChar === " " || prevChar === "-") {
+        const cloneForHeight = textNode.clone();
+        cloneForHeight.visible = false;
+        if (i < fullText.length) {
+          cloneForHeight.deleteCharacters(i, fullText.length);
+        }
+        cloneForHeight.textAutoResize = isAutoWidth ? "WIDTH_AND_HEIGHT" : "HEIGHT";
+        if (!isAutoWidth)
+          cloneForHeight.resize(textNode.width, cloneForHeight.height);
+        let h = currentHeight;
+        try {
+          parent.appendChild(cloneForHeight);
+          h = cloneForHeight.height;
+        } catch (e) {
+        } finally {
+          cloneForHeight.remove();
+        }
+        if (currentHeight === -1) {
+          currentHeight = h;
+        } else if (h > currentHeight + 0.5) {
+          if (prevChar === "\n") {
+            lineStarts.push(i);
+          } else if (!isAutoWidth) {
+            let wrapPoint = i;
+            for (let j = i - 1; j >= lineStarts[lineStarts.length - 1]; j--) {
+              if (fullText[j] === " " || fullText[j] === "-") {
+                wrapPoint = j + 1;
+                break;
+              }
+            }
+            if (wrapPoint > lineStarts[lineStarts.length - 1]) {
+              lineStarts.push(wrapPoint);
+            } else {
+              lineStarts.push(i);
+            }
+          }
+          currentHeight = h;
+        }
       }
-      if (style.strokeWeight && style.strokeColor) {
-        vector.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
-        vector.strokeWeight = style.strokeWeight;
-        vector.strokeAlign = style.strokeAlign || "CENTER";
-        if (style.strokeJoin)
-          vector.strokeJoin = style.strokeJoin;
-        if (style.strokeCap)
-          vector.strokeCap = style.strokeCap;
-        if (style.dashPattern)
-          vector.dashPattern = style.dashPattern;
+    }
+    lineStarts.push(fullText.length);
+    const lineMetrics = [];
+    let totalTextLayoutHeight = 0;
+    for (let l = 0; l < lineStarts.length - 1; l++) {
+      const lineStart = lineStarts[l];
+      const lineEnd = lineStarts[l + 1];
+      if (lineStart >= lineEnd)
+        continue;
+      const lineClone = textNode.clone();
+      lineClone.visible = false;
+      if (lineEnd < fullText.length) {
+        lineClone.deleteCharacters(lineEnd, fullText.length);
       }
-      if (style.randomness) {
-        vector.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * (style.randomness / 2);
+      if (lineStart > 0) {
+        lineClone.deleteCharacters(0, lineStart);
       }
-      return vector;
+      let currentLineEnd = lineEnd - lineStart;
+      if (currentLineEnd > 0 && lineClone.characters[currentLineEnd - 1] === "\n") {
+        lineClone.deleteCharacters(currentLineEnd - 1, currentLineEnd);
+      }
+      lineClone.textAutoResize = "WIDTH_AND_HEIGHT";
+      let w = 0;
+      let h = 0;
+      if (lineClone.characters.length === 0) {
+        lineClone.characters = " ";
+      }
+      try {
+        parent.appendChild(lineClone);
+        w = lineClone.width;
+        h = lineClone.height;
+      } catch (e) {
+      } finally {
+        lineClone.remove();
+      }
+      lineMetrics.push({ start: lineStart, end: lineEnd, width: textNode.width, height: h, textWidth: w });
+      totalTextLayoutHeight += h;
+      if (lineEnd < fullText.length && fullText[lineEnd - 1] === "\n") {
+        const paragraphSpacing = textNode.paragraphSpacing !== figma.mixed ? textNode.paragraphSpacing : 0;
+        totalTextLayoutHeight += paragraphSpacing;
+      }
     }
-    const rect = figma.createRectangle();
-    rect.resize(clampedWidth, clampedHeight);
-    rect.x = x - padding.left;
-    rect.y = y - padding.top;
-    rect.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
-    rect.cornerRadius = style.cornerRadius;
-    if (style.rotationVariance) {
-      const rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.rotationVariance;
-      rect.rotation = rotation;
+    let verticalShift = 0;
+    if (textNode.textAutoResize === "NONE" || textNode.textAutoResize === "WIDTH_AND_HEIGHT") {
+      const valign = textNode.textAlignVertical;
+      if (valign === "CENTER") {
+        verticalShift = (textNode.height - totalTextLayoutHeight) / 2;
+      } else if (valign === "BOTTOM") {
+        verticalShift = textNode.height - totalTextLayoutHeight;
+      }
     }
-    if (style.randomness) {
-      rect.rotation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * (style.randomness / 2);
+    let currentY = verticalShift;
+    const halign = textNode.textAlignHorizontal;
+    for (let l = 0; l < lineMetrics.length; l++) {
+      const { start: lineStart, end: lineEnd, height: h, textWidth } = lineMetrics[l];
+      const intersectStart = Math.max(start, lineStart);
+      const intersectEnd = Math.min(end, lineEnd);
+      if (intersectStart < intersectEnd) {
+        let halignShift = 0;
+        if (halign === "CENTER") {
+          halignShift = (textNode.width - textWidth) / 2;
+        } else if (halign === "RIGHT") {
+          halignShift = textNode.width - textWidth;
+        }
+        let xStartOffset = 0;
+        if (intersectStart > lineStart) {
+          const preClone = textNode.clone();
+          preClone.visible = false;
+          preClone.deleteCharacters(intersectStart, fullText.length);
+          preClone.deleteCharacters(0, lineStart);
+          preClone.textAutoResize = "WIDTH_AND_HEIGHT";
+          if (preClone.characters.length === 0) {
+            preClone.characters = " ";
+          }
+          try {
+            parent.appendChild(preClone);
+            xStartOffset = preClone.width;
+          } finally {
+            preClone.remove();
+          }
+        }
+        let xSelectionWidth = 0;
+        const selClone = textNode.clone();
+        selClone.visible = false;
+        selClone.deleteCharacters(intersectEnd, fullText.length);
+        selClone.deleteCharacters(0, intersectStart);
+        if (selClone.characters.endsWith("\n")) {
+          selClone.deleteCharacters(selClone.characters.length - 1, selClone.characters.length);
+        }
+        selClone.textAutoResize = "WIDTH_AND_HEIGHT";
+        if (selClone.characters.length === 0) {
+          selClone.characters = " ";
+        }
+        try {
+          parent.appendChild(selClone);
+          xSelectionWidth = selClone.width;
+        } finally {
+          selClone.remove();
+        }
+        if (xSelectionWidth > 0) {
+          lineBoxes.push({
+            x: textNode.x + halignShift + xStartOffset,
+            y: textNode.y + currentY,
+            width: xSelectionWidth,
+            height: h,
+            lineHeight: h
+          });
+        }
+      }
+      currentY += h;
+      if (lineEnd < fullText.length && fullText[lineEnd - 1] === "\n") {
+        const paragraphSpacing = textNode.paragraphSpacing !== figma.mixed ? textNode.paragraphSpacing : 0;
+        currentY += paragraphSpacing;
+      }
     }
-    if (style.heightVariance) {
-      const heightVariation = (getSpacedRandom(style.chaos !== void 0 ? style.chaos : 50) - 0.5) * 2 * style.heightVariance;
-      const newHeight = rect.height + heightVariation;
-      rect.resize(rect.width, newHeight);
-    }
-    if (style.effects) {
-      rect.effects = style.effects;
-    }
-    if (style.strokeWeight && style.strokeColor) {
-      rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
-      rect.strokeWeight = style.strokeWeight;
-      rect.strokeAlign = style.strokeAlign || "CENTER";
-      if (style.strokeJoin)
-        rect.strokeJoin = style.strokeJoin;
-      if (style.strokeCap)
-        rect.strokeCap = style.strokeCap;
-      if (style.dashPattern)
-        rect.dashPattern = style.dashPattern;
-    }
-    return rect;
+    return lineBoxes;
   }
   function getTextNodes(selection) {
     const textNodes = [];
@@ -493,8 +356,8 @@
       }
     },
     {
-      id: "label-negative",
-      name: "Label Block (Negative)",
+      id: "highlighter",
+      name: "Highlighter",
       category: "digital",
       textMode: "negative",
       style: {

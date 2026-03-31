@@ -1,10 +1,8 @@
-Sides of marker rectangles to more accurately simulate hand-drawn markers
-
-Figure out Label Block
-
 heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping
 
 Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
+
+Sides of marker rectangles to more accurately simulate hand-drawn markers
 
 True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF
 
