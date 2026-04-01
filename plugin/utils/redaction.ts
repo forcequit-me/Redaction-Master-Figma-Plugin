@@ -399,31 +399,34 @@ export function getTextRangeBoundingBoxes(
       else if (halign === 'RIGHT') halignShift = textNode.width - lineWidth;
 
       if (intersectStart > lineStart) {
-        const preClone = textNode.clone();
+        const postClone = textNode.clone();
         try {
-          preClone.visible = false;
-          figma.currentPage.appendChild(preClone);
-          preClone.x = textNode.absoluteTransform[0][2];
-          preClone.y = textNode.absoluteTransform[1][2];
+          postClone.visible = false;
+          figma.currentPage.appendChild(postClone);
+          postClone.x = textNode.absoluteTransform[0][2];
+          postClone.y = textNode.absoluteTransform[1][2];
 
-          preClone.deleteCharacters(intersectStart, fullText.length);
-          preClone.deleteCharacters(0, lineStart);
+          postClone.deleteCharacters(lineEnd, fullText.length);
+          postClone.deleteCharacters(0, intersectStart);
 
-          let pLen = preClone.characters.length;
-          while (pLen > 0 && preClone.characters[pLen - 1].match(/[\s\-]/)) pLen--;
-          if (pLen < preClone.characters.length) preClone.deleteCharacters(pLen, preClone.characters.length);
+          let pLen = postClone.characters.length;
+          while (pLen > 0 && postClone.characters[pLen - 1].match(/[\s\-]/)) pLen--;
+          if (pLen < postClone.characters.length) postClone.deleteCharacters(pLen, postClone.characters.length);
 
-          preClone.textAutoResize = 'NONE';
-          preClone.resize(10000, preClone.height);
-          preClone.textAutoResize = 'WIDTH_AND_HEIGHT';
-          if (preClone.characters.length === 0) preClone.characters = ' ';
+          postClone.textAutoResize = 'NONE';
+          postClone.resize(10000, postClone.height);
+          postClone.textAutoResize = 'WIDTH_AND_HEIGHT';
+          if (postClone.characters.length === 0) postClone.characters = ' ';
           
+          let postWidth = 0;
           try {
-             const preVector = figma.flatten([preClone]);
-             xStartOffset = preVector.width;
-             preVector.remove();
-          } catch(e) { xStartOffset = preClone.width; }
-        } finally { if (!preClone.removed) preClone.remove(); }
+             const postVector = figma.flatten([postClone]);
+             postWidth = postVector.width;
+             postVector.remove();
+          } catch(e) { postWidth = postClone.width; }
+
+          xStartOffset = Math.max(0, lineWidth - postWidth);
+        } finally { if (!postClone.removed) postClone.remove(); }
       }
 
       if (intersectStart === lineStart && intersectEnd === lineEnd && cleanLen >= 0) {
@@ -456,14 +459,27 @@ export function getTextRangeBoundingBoxes(
         } finally { if (!selClone.removed) selClone.remove(); }
       }
 
-      // Proportional Justification Rescaling
+      // Precise Typographic Justification Space-Slack Distribution
       if (halign === 'JUSTIFIED' && !isLastLineOfParagraph) {
          if (xSelectionWidth > 0 && cleanLen > 0) {
-            const stretchRatio = textNode.width / lineWidth;
-            xSelectionWidth *= stretchRatio;
-            xStartOffset *= stretchRatio;
-            lineWidth = textNode.width;
-            halignShift = 0;
+            const slack = textNode.width - lineWidth;
+            if (slack > 0) {
+               const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, '');
+               const preText = fullText.substring(lineStart, intersectStart);
+               const selText = fullText.substring(intersectStart, intersectEnd).replace(/[ \u00A0]+$/, '');
+
+               const spacesTotal = (fullLineText.match(/[ \u00A0]/g) || []).length;
+               if (spacesTotal > 0) {
+                  const spaceSlack = slack / spacesTotal;
+                  const spacesPre = (preText.match(/[ \u00A0]/g) || []).length;
+                  const spacesSel = (selText.match(/[ \u00A0]/g) || []).length;
+
+                  xStartOffset += (spacesPre * spaceSlack);
+                  xSelectionWidth += (spacesSel * spaceSlack);
+               }
+               lineWidth = textNode.width;
+               halignShift = 0;
+            }
          }
       }
 
