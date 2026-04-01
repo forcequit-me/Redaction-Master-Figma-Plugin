@@ -575,9 +575,6 @@
       if (selectedTextRange) {
         try {
           let { node, start, end } = selectedTextRange;
-          if (end >= node.characters.length - 10) {
-            end = node.characters.length;
-          }
           await figma.loadFontAsync(node.fontName);
           applyRedaction(node, preset, { start, end });
           successCount++;
