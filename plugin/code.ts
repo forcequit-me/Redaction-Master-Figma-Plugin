@@ -114,7 +114,13 @@ figma.ui.onmessage = async (msg) => {
     // Case 1: Text Range Selection (Editing Mode)
     if (selectedTextRange) {
       try {
-        const { node, start, end } = selectedTextRange;
+        let { node, start, end } = selectedTextRange;
+        
+        // Safety net for Figma OS wrap selection bug where textRange drops indices per soft wrap
+        if (end >= node.characters.length - 10) {
+            end = node.characters.length;
+        }
+
         // Ensure font is loaded before any operation
         await figma.loadFontAsync(node.fontName as FontName); 
         

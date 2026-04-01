@@ -1,10 +1,13 @@
-heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping
+MAKE SPREADSHEET FOR TESTING
+heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping -- STILL NEEDS WORK TEST MORE -- Monospace and wrapping broken (especially together) - also need to check vertical trim and case settings (test all selection text box/word)
 
 Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
 
-Sides of marker rectangles to more accurately simulate hand-drawn markers
+Sides of marker rectangles to more accurately simulate hand-drawn markers -- this could have multiple customized presets just like figma natively does already.
 
-True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF
+True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF - NEEDS TO USE UNION AND THEN FLATTEN AGAIN. WOULD BE COOL IF IT ONLY FLATTENED SELECTED PORTIONS OF TEXT
+
+Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
 
 Optimize Plugin (Speed? Redundant code? etc)
 
