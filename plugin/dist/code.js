@@ -147,26 +147,48 @@
     const parent = textNode.parent;
     if (!parent)
       return [];
+    const isAutoWidth = textNode.textAutoResize === "WIDTH_AND_HEIGHT";
     let lineStarts = [0];
     let currentLineStart = 0;
+    let spaces = [];
+    for (let i = 0; i < fullText.length; i++) {
+      if (fullText[i].match(/[\s\-]/))
+        spaces.push(i + 1);
+    }
+    if (spaces[spaces.length - 1] !== fullText.length)
+      spaces.push(fullText.length);
+    let breakPoints = [];
+    let lastB = 0;
+    for (const b of spaces) {
+      if (b - lastB > 15) {
+        for (let j = lastB + 1; j < b; j++)
+          breakPoints.push(j);
+      }
+      breakPoints.push(b);
+      lastB = b;
+    }
     while (currentLineStart < fullText.length) {
-      let low = currentLineStart + 1;
-      let high = fullText.length;
-      let jumpIndex = -1;
+      let startBpi = breakPoints.findIndex((b) => b > currentLineStart);
+      if (startBpi === -1)
+        break;
+      let low = startBpi;
+      let high = breakPoints.length - 1;
+      let jumpBpi = -1;
       const getH = (idx) => {
         const clone = textNode.clone();
         try {
-          clone.visible = true;
+          clone.visible = false;
           figma.currentPage.appendChild(clone);
           clone.x = textNode.absoluteTransform[0][2];
           clone.y = textNode.absoluteTransform[1][2];
-          clone.fills = [];
-          if (idx > 0) {
-            clone.setRangeFills(0, idx, [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]);
+          if (idx < fullText.length) {
+            clone.deleteCharacters(idx, fullText.length);
           }
-          const vector = figma.flatten([clone]);
-          const h = vector.height;
-          vector.remove();
+          clone.textAutoResize = isAutoWidth ? "WIDTH_AND_HEIGHT" : "HEIGHT";
+          if (!isAutoWidth)
+            clone.resize(textNode.width, clone.height);
+          const h = clone.height;
+          clone.remove();
           return h;
         } catch (e) {
           if (clone && !clone.removed)
@@ -174,67 +196,239 @@
           return 0;
         }
       };
-      const baseHeight = getH(currentLineStart + 1);
+      const baseHeight = getH(breakPoints[startBpi]);
       while (low <= high) {
         const mid = Math.floor((low + high) / 2);
-        const h = getH(mid);
+        const h = getH(breakPoints[mid]);
         if (h > baseHeight + 0.5) {
-          jumpIndex = mid;
+          jumpBpi = mid;
           high = mid - 1;
         } else {
           low = mid + 1;
         }
       }
-      if (jumpIndex !== -1) {
-        const charThatWrappedPos = jumpIndex - 1;
-        currentLineStart = charThatWrappedPos;
-        lineStarts.push(currentLineStart);
+      if (jumpBpi !== -1) {
+        currentLineStart = breakPoints[jumpBpi - 1];
+        const previousNewline = fullText.lastIndexOf("\n", currentLineStart - 1);
+        if (previousNewline >= lineStarts[lineStarts.length - 1]) {
+          currentLineStart = previousNewline + 1;
+        }
+        if (currentLineStart > lineStarts[lineStarts.length - 1]) {
+          lineStarts.push(currentLineStart);
+        } else {
+          break;
+        }
       } else {
         break;
       }
     }
-    lineStarts.push(fullText.length);
-    const lineBoxes = [];
+    if (lineStarts[lineStarts.length - 1] < fullText.length) {
+      lineStarts.push(fullText.length);
+    }
+    let verifiedH = [0];
+    let previousH = 0;
+    for (let l = 1; l < lineStarts.length; l++) {
+      const lineEnd = lineStarts[l];
+      const clone = textNode.clone();
+      clone.visible = false;
+      let h = previousH;
+      try {
+        figma.currentPage.appendChild(clone);
+        clone.x = textNode.absoluteTransform[0][2];
+        clone.y = textNode.absoluteTransform[1][2];
+        if (lineEnd < fullText.length)
+          clone.deleteCharacters(lineEnd, fullText.length);
+        if (clone.characters.endsWith("\n")) {
+          clone.deleteCharacters(clone.characters.length - 1, clone.characters.length);
+        }
+        clone.textAutoResize = isAutoWidth ? "WIDTH_AND_HEIGHT" : "HEIGHT";
+        if (!isAutoWidth)
+          clone.resize(textNode.width, clone.height);
+        h = clone.height;
+      } catch (e) {
+      } finally {
+        clone.remove();
+      }
+      verifiedH.push(h);
+      previousH = h;
+    }
+    const lineYBounds = [];
     for (let l = 0; l < lineStarts.length - 1; l++) {
       const lineStart = lineStarts[l];
       const lineEnd = lineStarts[l + 1];
       if (lineStart >= lineEnd)
         continue;
+      const h = verifiedH[l + 1];
+      const lineClone = textNode.clone();
+      lineClone.visible = false;
+      let lh = 0;
+      try {
+        figma.currentPage.appendChild(lineClone);
+        lineClone.x = textNode.absoluteTransform[0][2];
+        lineClone.y = textNode.absoluteTransform[1][2];
+        if (lineEnd < fullText.length)
+          lineClone.deleteCharacters(lineEnd, fullText.length);
+        if (lineStart > 0)
+          lineClone.deleteCharacters(0, lineStart);
+        if (lineClone.characters.endsWith("\n")) {
+          lineClone.deleteCharacters(lineClone.characters.length - 1, lineClone.characters.length);
+        }
+        lineClone.textAutoResize = isAutoWidth ? "WIDTH_AND_HEIGHT" : "HEIGHT";
+        if (!isAutoWidth)
+          lineClone.resize(textNode.width, lineClone.height);
+        if (lineClone.characters.length === 0)
+          lineClone.characters = " ";
+        lh = lineClone.height;
+      } catch (e) {
+      } finally {
+        lineClone.remove();
+      }
+      lineYBounds.push({ yTop: h - lh, yBottom: h, lh });
+    }
+    const totalTextLayoutHeight = lineYBounds.length > 0 ? lineYBounds[lineYBounds.length - 1].yBottom : 0;
+    let verticalShift = 0;
+    if (textNode.textAutoResize === "NONE" || textNode.textAutoResize === "WIDTH_AND_HEIGHT") {
+      const valign = textNode.textAlignVertical;
+      if (valign === "CENTER") {
+        verticalShift = (textNode.height - totalTextLayoutHeight) / 2;
+      } else if (valign === "BOTTOM") {
+        verticalShift = textNode.height - totalTextLayoutHeight;
+      }
+    }
+    const lineBoxes = [];
+    const halign = textNode.textAlignHorizontal;
+    for (let l = 0; l < lineStarts.length - 1; l++) {
+      const lineStart = lineStarts[l];
+      const lineEnd = lineStarts[l + 1];
+      const isLastLineOfParagraph = l === lineStarts.length - 2 || fullText[lineEnd - 1] === "\n";
+      if (lineStart >= lineEnd)
+        continue;
       const intersectStart = Math.max(start, lineStart);
       const intersectEnd = Math.min(end, lineEnd);
       if (intersectStart < intersectEnd) {
+        let lineWidth = 0;
+        let xStartOffset = 0;
         let xSelectionWidth = 0;
-        const clone = textNode.clone();
+        let cleanLen = 0;
+        const lineClone = textNode.clone();
         try {
-          clone.visible = true;
-          figma.currentPage.appendChild(clone);
-          clone.x = textNode.absoluteTransform[0][2];
-          clone.y = textNode.absoluteTransform[1][2];
-          clone.fills = [];
-          let cleanEnd = intersectEnd;
-          while (cleanEnd > intersectStart && fullText[cleanEnd - 1].match(/[\s\-]/)) {
-            cleanEnd--;
-          }
-          if (cleanEnd > intersectStart) {
-            clone.setRangeFills(intersectStart, cleanEnd, [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]);
-            const vector = figma.flatten([clone]);
-            if (vector.width > 0 && vector.height > 0) {
-              const relX = vector.x - textNode.absoluteTransform[0][2] + textNode.x;
-              const relY = vector.y - textNode.absoluteTransform[1][2] + textNode.y;
-              lineBoxes.push({
-                x: relX,
-                y: relY,
-                width: vector.width,
-                height: vector.height,
-                lineHeight: vector.height
-              });
-            }
-            vector.remove();
+          lineClone.visible = false;
+          figma.currentPage.appendChild(lineClone);
+          lineClone.x = textNode.absoluteTransform[0][2];
+          lineClone.y = textNode.absoluteTransform[1][2];
+          if (lineEnd < fullText.length)
+            lineClone.deleteCharacters(lineEnd, fullText.length);
+          if (lineStart > 0)
+            lineClone.deleteCharacters(0, lineStart);
+          cleanLen = lineClone.characters.length;
+          while (cleanLen > 0 && lineClone.characters[cleanLen - 1].match(/[\s\-]/))
+            cleanLen--;
+          if (cleanLen < lineClone.characters.length)
+            lineClone.deleteCharacters(cleanLen, lineClone.characters.length);
+          lineClone.textAutoResize = "NONE";
+          lineClone.resize(1e4, lineClone.height);
+          lineClone.textAutoResize = "WIDTH_AND_HEIGHT";
+          if (lineClone.characters.length === 0)
+            lineClone.characters = " ";
+          try {
+            const vectorLine = figma.flatten([lineClone]);
+            lineWidth = vectorLine.width;
+            vectorLine.remove();
+          } catch (e) {
+            lineWidth = lineClone.width;
           }
         } catch (e) {
         } finally {
-          if (!clone.removed)
-            clone.remove();
+          if (!lineClone.removed)
+            lineClone.remove();
+        }
+        let halignShift = 0;
+        if (halign === "CENTER")
+          halignShift = (textNode.width - lineWidth) / 2;
+        else if (halign === "RIGHT")
+          halignShift = textNode.width - lineWidth;
+        if (intersectStart > lineStart) {
+          const preClone = textNode.clone();
+          try {
+            preClone.visible = false;
+            figma.currentPage.appendChild(preClone);
+            preClone.x = textNode.absoluteTransform[0][2];
+            preClone.y = textNode.absoluteTransform[1][2];
+            preClone.deleteCharacters(intersectStart, fullText.length);
+            preClone.deleteCharacters(0, lineStart);
+            let pLen = preClone.characters.length;
+            while (pLen > 0 && preClone.characters[pLen - 1].match(/[\s\-]/))
+              pLen--;
+            if (pLen < preClone.characters.length)
+              preClone.deleteCharacters(pLen, preClone.characters.length);
+            preClone.textAutoResize = "NONE";
+            preClone.resize(1e4, preClone.height);
+            preClone.textAutoResize = "WIDTH_AND_HEIGHT";
+            if (preClone.characters.length === 0)
+              preClone.characters = " ";
+            try {
+              const preVector = figma.flatten([preClone]);
+              xStartOffset = preVector.width;
+              preVector.remove();
+            } catch (e) {
+              xStartOffset = preClone.width;
+            }
+          } finally {
+            if (!preClone.removed)
+              preClone.remove();
+          }
+        }
+        if (intersectStart === lineStart && intersectEnd === lineEnd && cleanLen >= 0) {
+          xSelectionWidth = lineWidth;
+        } else {
+          const selClone = textNode.clone();
+          try {
+            selClone.visible = false;
+            figma.currentPage.appendChild(selClone);
+            selClone.x = textNode.absoluteTransform[0][2];
+            selClone.y = textNode.absoluteTransform[1][2];
+            selClone.deleteCharacters(intersectEnd, fullText.length);
+            selClone.deleteCharacters(0, intersectStart);
+            let sLen = selClone.characters.length;
+            while (sLen > 0 && selClone.characters[sLen - 1].match(/[\s\-]/))
+              sLen--;
+            if (sLen < selClone.characters.length)
+              selClone.deleteCharacters(sLen, selClone.characters.length);
+            selClone.textAutoResize = "NONE";
+            selClone.resize(1e4, selClone.height);
+            selClone.textAutoResize = "WIDTH_AND_HEIGHT";
+            if (selClone.characters.length === 0)
+              selClone.characters = " ";
+            try {
+              const selVector = figma.flatten([selClone]);
+              xSelectionWidth = selVector.width;
+              selVector.remove();
+            } catch (e) {
+              xSelectionWidth = selClone.width;
+            }
+          } finally {
+            if (!selClone.removed)
+              selClone.remove();
+          }
+        }
+        if (halign === "JUSTIFIED" && !isLastLineOfParagraph) {
+          if (xSelectionWidth > 0 && cleanLen > 0) {
+            const stretchRatio = textNode.width / lineWidth;
+            xSelectionWidth *= stretchRatio;
+            xStartOffset *= stretchRatio;
+            lineWidth = textNode.width;
+            halignShift = 0;
+          }
+        }
+        if (xSelectionWidth > 0) {
+          const bounds = lineYBounds[l];
+          lineBoxes.push({
+            x: textNode.x + halignShift + xStartOffset,
+            y: textNode.y + verticalShift + bounds.yTop,
+            width: xSelectionWidth,
+            height: bounds.lh,
+            lineHeight: bounds.lh
+          });
         }
       }
     }
