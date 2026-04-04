@@ -1,34 +1,7 @@
 "use strict";
 (() => {
-  var __getOwnPropNames = Object.getOwnPropertyNames;
-  var __esm = (fn, res) => function __init() {
-    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-  };
-  var __commonJS = (cb, mod) => function __require() {
-    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
-  };
-  var __async = (__this, __arguments, generator) => {
-    return new Promise((resolve, reject) => {
-      var fulfilled = (value) => {
-        try {
-          step(generator.next(value));
-        } catch (e) {
-          reject(e);
-        }
-      };
-      var rejected = (value) => {
-        try {
-          step(generator.throw(value));
-        } catch (e) {
-          reject(e);
-        }
-      };
-      var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
-      step((generator = generator.apply(__this, __arguments)).next());
-    });
-  };
-
   // utils/redaction.ts
+  var randomHistory = [];
   function getSpacedRandom(chaosLevel = 50) {
     let r = 0;
     let isValid = false;
@@ -505,193 +478,173 @@
     }
     return textNodes;
   }
-  var randomHistory;
-  var init_redaction = __esm({
-    "utils/redaction.ts"() {
-      "use strict";
-      randomHistory = [];
-    }
-  });
 
   // utils/presets.ts
-  var PRESETS;
-  var init_presets = __esm({
-    "utils/presets.ts"() {
-      "use strict";
-      PRESETS = [
-        {
-          id: "pdf-bar",
-          name: "PDF Black Bar",
-          category: "digital",
-          textMode: "hidden",
-          style: {
-            fillColor: { r: 0, g: 0, b: 0 },
-            fillOpacity: 1,
-            cornerRadius: 0,
-            padding: { top: 1, right: 0, bottom: 3, left: 0 }
-          }
-        },
-        {
-          id: "marker-black",
-          name: "Marker Redaction",
-          category: "human",
-          textMode: "hidden",
-          style: {
-            fillColor: { r: 0, g: 0, b: 0 },
-            fillOpacity: 0.85,
-            cornerRadius: 2,
-            // Zero padding for tight fit without overlap
-            padding: { top: 1, right: 0, bottom: 4, left: 0 },
-            rotationVariance: 1,
-            heightVariance: 1.5
-          }
-        },
-        {
-          id: "highlighter",
-          name: "Highlighter",
-          category: "digital",
-          textMode: "negative",
-          style: {
-            fillColor: { r: 0.1, g: 0.1, b: 0.1 },
-            fillOpacity: 1,
-            textColor: { r: 1, g: 1, b: 1 },
-            textOpacity: 1,
-            cornerRadius: 4,
-            padding: { top: 2, right: 1, bottom: 2, left: 1 }
-            // Reduced horizontal padding
-          }
-        }
-      ];
+  var PRESETS = [
+    {
+      id: "pdf-bar",
+      name: "PDF Black Bar",
+      category: "digital",
+      textMode: "hidden",
+      style: {
+        fillColor: { r: 0, g: 0, b: 0 },
+        fillOpacity: 1,
+        cornerRadius: 0,
+        padding: { top: 1, right: 0, bottom: 3, left: 0 }
+      }
+    },
+    {
+      id: "marker-black",
+      name: "Marker Redaction",
+      category: "human",
+      textMode: "hidden",
+      style: {
+        fillColor: { r: 0, g: 0, b: 0 },
+        fillOpacity: 0.85,
+        cornerRadius: 2,
+        // Zero padding for tight fit without overlap
+        padding: { top: 1, right: 0, bottom: 4, left: 0 },
+        rotationVariance: 1,
+        heightVariance: 1.5
+      }
+    },
+    {
+      id: "highlighter",
+      name: "Highlighter",
+      category: "digital",
+      textMode: "negative",
+      style: {
+        fillColor: { r: 0.1, g: 0.1, b: 0.1 },
+        fillOpacity: 1,
+        textColor: { r: 1, g: 1, b: 1 },
+        textOpacity: 1,
+        cornerRadius: 4,
+        padding: { top: 2, right: 1, bottom: 2, left: 1 }
+        // Reduced horizontal padding
+      }
     }
-  });
+  ];
 
   // code.ts
-  var require_code = __commonJS({
-    "code.ts"(exports) {
-      init_redaction();
-      init_presets();
-      figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
-      function updateUI() {
-        const selection = figma.currentPage.selection;
-        if (selection.length === 0) {
-          figma.ui.postMessage({ type: "update-info", text: "No selection. Select text nodes to redact.", canRedact: false });
-        } else {
-          const textNodes = getTextNodes(selection);
-          if (textNodes.length === 0) {
-            figma.ui.postMessage({ type: "update-info", text: "No text nodes selected.", canRedact: false });
-          } else {
-            const totalChars = textNodes.reduce((sum, node) => sum + node.characters.length, 0);
-            figma.ui.postMessage({
-              type: "update-info",
-              text: `${textNodes.length} text node(s) selected (${totalChars} characters).`,
-              canRedact: true
-            });
+  figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
+  function updateUI() {
+    const selection = figma.currentPage.selection;
+    if (selection.length === 0) {
+      figma.ui.postMessage({ type: "update-info", text: "No selection. Select text nodes to redact.", canRedact: false });
+    } else {
+      const textNodes = getTextNodes(selection);
+      if (textNodes.length === 0) {
+        figma.ui.postMessage({ type: "update-info", text: "No text nodes selected.", canRedact: false });
+      } else {
+        const totalChars = textNodes.reduce((sum, node) => sum + node.characters.length, 0);
+        figma.ui.postMessage({
+          type: "update-info",
+          text: `${textNodes.length} text node(s) selected (${totalChars} characters).`,
+          canRedact: true
+        });
+      }
+    }
+  }
+  figma.on("run", updateUI);
+  figma.on("selectionchange", updateUI);
+  figma.ui.onmessage = async (msg) => {
+    if (msg.type === "redact") {
+      const { presetId, options } = msg;
+      const originalPreset = PRESETS.find((p) => p.id === presetId) || PRESETS[0];
+      const preset = JSON.parse(JSON.stringify(originalPreset));
+      if (options) {
+        if (options.color) {
+          preset.style.fillColor = options.color;
+        }
+        if (options.opacity !== void 0) {
+          preset.style.fillOpacity = options.opacity;
+        }
+        if (options.cornerRadius !== void 0) {
+          preset.style.cornerRadius = options.cornerRadius;
+        }
+        if (options.padding !== void 0) {
+          const p = options.padding;
+          preset.style.padding = { top: p, right: p, bottom: p, left: p };
+        }
+        if (options.stroke && options.stroke.enabled) {
+          const hex = options.stroke.color;
+          const r = parseInt(hex.substr(1, 2), 16) / 255;
+          const g = parseInt(hex.substr(3, 2), 16) / 255;
+          const b = parseInt(hex.substr(5, 2), 16) / 255;
+          preset.style.strokeColor = { r, g, b };
+          preset.style.strokeWeight = options.stroke.width;
+          preset.style.strokeAlign = options.stroke.align;
+          preset.style.strokeJoin = options.stroke.join;
+          preset.style.strokeCap = options.stroke.cap;
+          if (options.stroke.dashes) {
+            const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
+            if (dashes.length > 0) {
+              preset.style.dashPattern = dashes;
+            }
           }
+        } else {
+          if (options.stroke && options.stroke.enabled === false) {
+            delete preset.style.strokeWeight;
+            delete preset.style.strokeColor;
+          }
+        }
+        if (options.randomness !== void 0) {
+          preset.style.randomness = options.randomness;
+        }
+        if (options.chaos !== void 0) {
+          preset.style.chaos = options.chaos;
         }
       }
-      figma.on("run", updateUI);
-      figma.on("selectionchange", updateUI);
-      figma.ui.onmessage = (msg) => __async(exports, null, function* () {
-        if (msg.type === "redact") {
-          const { presetId, options } = msg;
-          const originalPreset = PRESETS.find((p) => p.id === presetId) || PRESETS[0];
-          const preset = JSON.parse(JSON.stringify(originalPreset));
-          if (options) {
-            if (options.color) {
-              preset.style.fillColor = options.color;
-            }
-            if (options.opacity !== void 0) {
-              preset.style.fillOpacity = options.opacity;
-            }
-            if (options.cornerRadius !== void 0) {
-              preset.style.cornerRadius = options.cornerRadius;
-            }
-            if (options.padding !== void 0) {
-              const p = options.padding;
-              preset.style.padding = { top: p, right: p, bottom: p, left: p };
-            }
-            if (options.stroke && options.stroke.enabled) {
-              const hex = options.stroke.color;
-              const r = parseInt(hex.substr(1, 2), 16) / 255;
-              const g = parseInt(hex.substr(3, 2), 16) / 255;
-              const b = parseInt(hex.substr(5, 2), 16) / 255;
-              preset.style.strokeColor = { r, g, b };
-              preset.style.strokeWeight = options.stroke.width;
-              preset.style.strokeAlign = options.stroke.align;
-              preset.style.strokeJoin = options.stroke.join;
-              preset.style.strokeCap = options.stroke.cap;
-              if (options.stroke.dashes) {
-                const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
-                if (dashes.length > 0) {
-                  preset.style.dashPattern = dashes;
-                }
-              }
+      const selection = figma.currentPage.selection;
+      const selectedTextRange = figma.currentPage.selectedTextRange;
+      let successCount = 0;
+      let failureCount = 0;
+      const errors = [];
+      if (selectedTextRange) {
+        try {
+          let { node, start, end } = selectedTextRange;
+          await figma.loadFontAsync(node.fontName);
+          applyRedaction(node, preset, { start, end });
+          successCount++;
+          figma.notify("Redaction applied to selection");
+        } catch (error) {
+          failureCount++;
+          console.error(error);
+          figma.notify("Failed to redact selection", { error: true });
+        }
+      } else if (selection.length > 0) {
+        const textNodes = getTextNodes(selection);
+        for (const textNode of textNodes) {
+          try {
+            if (typeof textNode.fontName !== "symbol") {
+              await figma.loadFontAsync(textNode.fontName);
             } else {
-              if (options.stroke && options.stroke.enabled === false) {
-                delete preset.style.strokeWeight;
-                delete preset.style.strokeColor;
+              const segments = textNode.getStyledTextSegments(["fontName"]);
+              for (const segment of segments) {
+                await figma.loadFontAsync(segment.fontName);
               }
             }
-            if (options.randomness !== void 0) {
-              preset.style.randomness = options.randomness;
-            }
-            if (options.chaos !== void 0) {
-              preset.style.chaos = options.chaos;
-            }
-          }
-          const selection = figma.currentPage.selection;
-          const selectedTextRange = figma.currentPage.selectedTextRange;
-          let successCount = 0;
-          let failureCount = 0;
-          const errors = [];
-          if (selectedTextRange) {
-            try {
-              let { node, start, end } = selectedTextRange;
-              yield figma.loadFontAsync(node.fontName);
-              applyRedaction(node, preset, { start, end });
-              successCount++;
-              figma.notify("Redaction applied to selection");
-            } catch (error) {
-              failureCount++;
-              console.error(error);
-              figma.notify("Failed to redact selection", { error: true });
-            }
-          } else if (selection.length > 0) {
-            const textNodes = getTextNodes(selection);
-            for (const textNode of textNodes) {
-              try {
-                if (typeof textNode.fontName !== "symbol") {
-                  yield figma.loadFontAsync(textNode.fontName);
-                } else {
-                  const segments = textNode.getStyledTextSegments(["fontName"]);
-                  for (const segment of segments) {
-                    yield figma.loadFontAsync(segment.fontName);
-                  }
-                }
-                applyRedaction(textNode, preset);
-                successCount++;
-              } catch (error) {
-                failureCount++;
-                errors.push(`Failed to redact ${textNode.name}: ${error}`);
-              }
-            }
-            if (failureCount > 0) {
-              figma.notify(`Redacted ${successCount} nodes. ${failureCount} failed.`);
-            } else {
-              figma.notify(`Redacted ${successCount} nodes.`);
-            }
-          } else {
-            figma.notify("Select text to redact");
+            applyRedaction(textNode, preset);
+            successCount++;
+          } catch (error) {
+            failureCount++;
+            errors.push(`Failed to redact ${textNode.name}: ${error}`);
           }
         }
-        if (msg.type === "close-plugin") {
-          figma.closePlugin();
+        if (failureCount > 0) {
+          figma.notify(`Redacted ${successCount} nodes. ${failureCount} failed.`);
+        } else {
+          figma.notify(`Redacted ${successCount} nodes.`);
         }
-        if (msg.type === "resize") {
-          figma.ui.resize(300, msg.height);
-        }
-      });
+      } else {
+        figma.notify("Select text to redact");
+      }
     }
-  });
-  require_code();
+    if (msg.type === "close-plugin") {
+      figma.closePlugin();
+    }
+    if (msg.type === "resize") {
+      figma.ui.resize(300, msg.height);
+    }
+  };
 })();
