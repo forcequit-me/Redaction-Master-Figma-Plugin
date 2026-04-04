@@ -1,5 +1,4 @@
-MAKE SPREADSHEET FOR TESTING
-heavily test alignment with different fonts and sizes and justifications as well as monospaing and wrapping -- STILL NEEDS WORK TEST MORE -- Monospace and wrapping broken (especially together) - also need to check vertical trim and case settings (test all selection text box/word)
+Test all weird text settings most are working except fake code
 
 Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
 

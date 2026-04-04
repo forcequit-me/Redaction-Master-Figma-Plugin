@@ -190,91 +190,115 @@ export function getTextRangeBoundingBoxes(
   if (!parent) return [];
 
   const isAutoWidth = textNode.textAutoResize === 'WIDTH_AND_HEIGHT';
-  let lineStarts = [0];
-  let currentLineStart = 0;
 
-  // Compute Word-Boundary Breakpoints
-  let spaces: number[] = [];
+  // Split text into paragraphs at \n boundaries (paragraph isolation)
+  const paragraphs: { start: number; end: number }[] = [];
+  let pStart = 0;
   for (let i = 0; i < fullText.length; i++) {
-    if (fullText[i].match(/[\s\-]/)) spaces.push(i + 1);
+    if (fullText[i] === '\n') {
+      paragraphs.push({ start: pStart, end: i });
+      pStart = i + 1;
+    }
   }
-  if (spaces[spaces.length - 1] !== fullText.length) spaces.push(fullText.length);
+  paragraphs.push({ start: pStart, end: fullText.length });
 
-  // Fallback for gigantic uninterrupted strings (mid-word breaks)
-  let breakPoints: number[] = [];
-  let lastB = 0;
-  for (const b of spaces) {
-     if (b - lastB > 15) {
+  let lineStarts: number[] = [];
+
+  for (const para of paragraphs) {
+    // Skip trailing empty paragraph (from trailing \n)
+    if (para.start >= para.end && para.end >= fullText.length) continue;
+
+    // Register paragraph start as a line start
+    if (lineStarts.length === 0 || para.start > lineStarts[lineStarts.length - 1]) {
+      lineStarts.push(para.start);
+    }
+
+    // Empty paragraph (consecutive \n) — registered but no wraps to detect
+    if (para.start >= para.end) continue;
+
+    // Compute word-boundary breakpoints within this paragraph
+    let spaces: number[] = [];
+    for (let i = 0; i < para.end - para.start; i++) {
+      if (fullText[para.start + i].match(/[\s\-]/)) spaces.push(para.start + i + 1);
+    }
+    if (spaces.length === 0 || spaces[spaces.length - 1] !== para.end) {
+      spaces.push(para.end);
+    }
+
+    // Fallback for gigantic uninterrupted strings (mid-word breaks)
+    let breakPoints: number[] = [];
+    let lastB = para.start;
+    for (const b of spaces) {
+      if (b - lastB > 15) {
         for (let j = lastB + 1; j < b; j++) breakPoints.push(j);
-     }
-     breakPoints.push(b);
-     lastB = b;
-  }
+      }
+      breakPoints.push(b);
+      lastB = b;
+    }
 
-  // 1. Precise Binary Search for physical wrap boundaries along native token breakpoints
-  while (currentLineStart < fullText.length) {
-    let startBpi = breakPoints.findIndex(b => b > currentLineStart);
-    if (startBpi === -1) break;
+    // 1. Precise Binary Search for physical wrap boundaries (paragraph-scoped, full-text context)
+    let currentLineStart = para.start;
+    while (currentLineStart < para.end) {
+      let startBpi = breakPoints.findIndex(b => b > currentLineStart);
+      if (startBpi === -1) break;
 
-    let low = startBpi;
-    let high = breakPoints.length - 1;
-    let jumpBpi = -1;
+      let low = startBpi;
+      let high = breakPoints.length - 1;
+      let jumpBpi = -1;
 
-    const getH = (idx: number) => {
-      const clone = textNode.clone();
-      try {
-        clone.visible = false;
-        figma.currentPage.appendChild(clone);
-        clone.x = textNode.absoluteTransform[0][2];
-        clone.y = textNode.absoluteTransform[1][2];
+      const getH = (idx: number) => {
+        const clone = textNode.clone();
+        try {
+          clone.visible = false;
+          figma.currentPage.appendChild(clone);
+          clone.x = textNode.absoluteTransform[0][2];
+          clone.y = textNode.absoluteTransform[1][2];
 
-        if (idx < fullText.length) {
-          clone.deleteCharacters(idx, fullText.length);
+          // Measure full text from 0 to idx (preserves real wrapping context)
+          if (idx < fullText.length) {
+            clone.deleteCharacters(idx, fullText.length);
+          }
+
+          clone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
+          if (!isAutoWidth) clone.resize(textNode.width, clone.height);
+
+          const h = clone.height;
+          clone.remove();
+          return h;
+        } catch (e) {
+          if (clone && !clone.removed) clone.remove();
+          return 0;
         }
-        clone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
-        if (!isAutoWidth) clone.resize(textNode.width, clone.height);
-        
-        const h = clone.height;
-        clone.remove();
-        return h;
-      } catch (e) {
-        if (clone && !clone.removed) clone.remove();
-        return 0;
+      };
+
+      const baseHeight = getH(breakPoints[startBpi]);
+
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const h = getH(breakPoints[mid]);
+        if (h > baseHeight + 0.5) {
+          jumpBpi = mid;
+          high = mid - 1;
+        } else {
+          low = mid + 1;
+        }
       }
-    };
 
-    const baseHeight = getH(breakPoints[startBpi]);
-
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      const h = getH(breakPoints[mid]);
-      if (h > baseHeight + 0.5) {
-        jumpBpi = mid;
-        high = mid - 1; 
+      if (jumpBpi !== -1) {
+        currentLineStart = breakPoints[jumpBpi - 1];
+        if (currentLineStart > lineStarts[lineStarts.length - 1]) {
+          lineStarts.push(currentLineStart);
+        } else {
+          break;
+        }
       } else {
-        low = mid + 1;
+        break;
       }
-    }
-
-    if (jumpBpi !== -1) {
-      currentLineStart = breakPoints[jumpBpi - 1];
-
-      // Safe-guard against native newlines falling out of sync
-      const previousNewline = fullText.lastIndexOf('\n', currentLineStart - 1);
-      if (previousNewline >= lineStarts[lineStarts.length - 1]) {
-          currentLineStart = previousNewline + 1;
-      }
-
-      if (currentLineStart > lineStarts[lineStarts.length - 1]) {
-         lineStarts.push(currentLineStart);
-      } else {
-         break;
-      }
-    } else {
-      break; 
     }
   }
-  if (lineStarts[lineStarts.length - 1] < fullText.length) {
+
+  // Sentinel: ensure fullText.length is the final entry
+  if (lineStarts.length === 0 || lineStarts[lineStarts.length - 1] < fullText.length) {
     lineStarts.push(fullText.length);
   }
 
