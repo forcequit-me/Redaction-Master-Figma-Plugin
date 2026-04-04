@@ -1,6 +1,3 @@
-Test all weird text settings most are working except fake code
-Safe rollback point: 0f679ad
-
 Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
 
 Sides of marker rectangles to more accurately simulate hand-drawn markers -- this could have multiple customized presets just like figma natively does already.
