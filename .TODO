@@ -1,13 +1,53 @@
 Set Defaults for all slider settings for each style. + Review negative/positive padding amount limits
+   >> Complexity: Low | Confidence: 95% | Vibe Code Time: 1-2 hours
+   >> Straightforward UI defaults and clamping values. Hardest part is deciding
+   >> the right defaults from a UX perspective, not the code.
 
-Sides of marker rectangles to more accurately simulate hand-drawn markers -- this could have multiple customized presets just like figma natively does already.
+Sides of marker rectangles to more accurately simulate hand-drawn markers -- this could have multiple customized presets just like figma natively does already. The only method to do this is make actual vector graphics with the stroke styling to make it look more like an actual marker that isn't just a perfect rectangle I would need to generate a bunch of different ones based on all of the available options in figma since these stylings are not exposed to the figma API at all we would then need to manually add them and position them and stretch them to fit over the relevant content I'm not really sure if this is doable or not don't give me a ******** answer about it would you bet $100 that this is possible
+   >> Complexity: High | Confidence: 40-50% | Vibe Code Time: 8-20+ hours (if feasible)
+   >> Figma plugin API does NOT expose stroke cap/join/dash customization on
+   >> vector paths. Would need to generate actual vector nodes with pre-baked
+   >> wavy/rough edges, then position and stretch them. Stretching breaks
+   >> hand-drawn aesthetics with non-uniform scaling. Would NOT bet $100 on this.
+   >> Possible in degraded form (static presets at certain sizes) but not robust.
 
 True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF - NEEDS TO USE UNION AND THEN FLATTEN AGAIN. WOULD BE COOL IF IT ONLY FLATTENED SELECTED PORTIONS OF TEXT
+   >> Complexity: Medium-High | Confidence: 75% | Vibe Code Time: 4-8 hours
+   >> figma.union() and figma.flatten() exist in plugin API. Core flow is doable.
+   >> Tricky parts: (a) partial text requires splitting text node first with
+   >> character-level bounding box math, (b) ensuring result is truly unrecoverable,
+   >> (c) PDF export can sometimes retain vector structure unexpectedly.
+   >> Full text version very doable; partial text adds significant complexity.
 
 Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
+   >> Complexity: Medium | Confidence: 85% | Vibe Code Time: 3-6 hours
+   >> Walk all text nodes, run regex patterns, get character bounding boxes for
+   >> matches, auto-place redaction shapes. Custom templates are just regex with
+   >> a UI. Main friction is accurate character-level positioning from
+   >> node.getRangeBounds(), which is likely already in existing redaction logic.
 
 Optimize Plugin (Speed? Redundant code? etc)
+   >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
+   >> Typical wins: batch node operations, reduce figma.currentPage traversals,
+   >> debounce UI updates. Profile first for best results.
 
 check all actions in console for any errors
+   >> Complexity: Low | Confidence: 95% | Vibe Code Time: 30 min - 1 hour
+   >> Manual QA pass. Run every action, watch console, fix what breaks.
 
 Does this also need to be a widget?
+   >> Complexity: High (if yes) | Confidence: N/A (design decision)
+   >> Widgets use a completely different API (figma.widget). Converting is
+   >> essentially a rewrite of the UI layer. Only worth it if you need
+   >> always-visible, collaborative canvas UI. If it's just a run-and-close tool,
+   >> plugin is the right form factor. Recommendation: No, unless specific need.
+
+================================================================================
+PRIORITY RECOMMENDATION (bang for buck):
+================================================================================
+   1. Defaults + padding limits       -- Quick win, improves UX immediately
+   2. Console error check             -- Housekeeping, prevents user-facing bugs
+   3. Auto Redaction                  -- High-value feature, moderate effort
+   4. True Redaction                  -- Strong differentiator for the plugin
+   5. Optimize                        -- Do after features stabilize
+   6. Hand-drawn markers              -- High risk, explore as prototype only

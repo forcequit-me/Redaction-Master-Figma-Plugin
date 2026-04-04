@@ -47,6 +47,15 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
 4. In Figma: **Plugins** → **Development** → **Import plugin from manifest...**
 5. Select `plugin/manifest.json`.
 
+## Known Limitations
+
+- **Non-standard text settings**: This plugin works best with standard left-aligned, top-aligned text. Non-default text settings may cause redaction boxes to be slightly misaligned:
+  - **Center/Right alignment**: Redaction boxes may appear horizontally shifted from the visual text. Figma's Plugin API does not fully expose the internal layout metrics used for alignment positioning, so the plugin cannot precisely determine where each line is placed.
+  - **Vertical alignment** (center/bottom): Custom vertical text alignment within a frame may cause redaction boxes to be offset vertically, since the API does not reliably report the vertical offset applied by Figma.
+  - **Other non-standard settings**: Features like letter spacing, line height overrides, auto-width/auto-height resize modes, and unusual font configurations may introduce small positioning inaccuracies.
+  
+  **Best practice**: For the most accurate redaction placement, use **left-aligned, top-aligned** text with default spacing settings. The further your text configuration deviates from these defaults, the more likely you are to see minor positioning offsets.
+
 ## Development
 
 This section is under construction.
