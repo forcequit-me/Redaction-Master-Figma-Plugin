@@ -116,15 +116,8 @@ figma.ui.onmessage = async (msg) => {
       try {
         let { node, start, end } = selectedTextRange;
 
-        // Ensure fonts are loaded before any operation to prevent setRangeFills from throwing
-        if (typeof node.fontName !== 'symbol') {
-          await figma.loadFontAsync(node.fontName);
-        } else {
-          const segments = node.getRangeAllFontNames(start, end);
-          for (const font of segments) {
-            await figma.loadFontAsync(font);
-          }
-        }
+        // Ensure font is loaded before any operation
+        await figma.loadFontAsync(node.fontName as FontName); 
         
         applyRedaction(node, preset, { start, end });
         successCount++;
