@@ -26,7 +26,7 @@ Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all
    >> a UI. Main friction is accurate character-level positioning from
    >> node.getRangeBounds(), which is likely already in existing redaction logic.
 
-Optimize Plugin (Speed? Redundant code? etc)
+Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
    >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
    >> Typical wins: batch node operations, reduce figma.currentPage traversals,
    >> debounce UI updates. Profile first for best results.
@@ -35,12 +35,7 @@ check all actions in console for any errors
    >> Complexity: Low | Confidence: 95% | Vibe Code Time: 30 min - 1 hour
    >> Manual QA pass. Run every action, watch console, fix what breaks.
 
-Does this also need to be a widget?
-   >> Complexity: High (if yes) | Confidence: N/A (design decision)
-   >> Widgets use a completely different API (figma.widget). Converting is
-   >> essentially a rewrite of the UI layer. Only worth it if you need
-   >> always-visible, collaborative canvas UI. If it's just a run-and-close tool,
-   >> plugin is the right form factor. Recommendation: No, unless specific need.
+
 
 ================================================================================
 PRIORITY RECOMMENDATION (bang for buck):
