@@ -190,313 +190,102 @@ export function getTextRangeBoundingBoxes(
   if (!parent) return [];
 
   const isAutoWidth = textNode.textAutoResize === 'WIDTH_AND_HEIGHT';
-  let lineStarts = [0];
-  let currentLineStart = 0;
+  // Native Coordinate Flattening Engine
+  // We bypass math simulations entirely by extracting the pixel-perfect layout data dynamically rendered by Figma.
 
-  // Compute Word-Boundary Breakpoints
-  let spaces: number[] = [];
-  for (let i = 0; i < fullText.length; i++) {
-    if (fullText[i].match(/[\s\-]/)) spaces.push(i + 1);
-  }
-  if (spaces[spaces.length - 1] !== fullText.length) spaces.push(fullText.length);
-
-  // Fallback for gigantic uninterrupted strings (mid-word breaks)
-  let breakPoints: number[] = [];
-  let lastB = 0;
-  for (const b of spaces) {
-     if (b - lastB > 15) {
-        for (let j = lastB + 1; j < b; j++) breakPoints.push(j);
-     }
-     breakPoints.push(b);
-     lastB = b;
-  }
-
-  // 1. Precise Binary Search for physical wrap boundaries along native token breakpoints
-  while (currentLineStart < fullText.length) {
-    let startBpi = breakPoints.findIndex(b => b > currentLineStart);
-    if (startBpi === -1) break;
-
-    let low = startBpi;
-    let high = breakPoints.length - 1;
-    let jumpBpi = -1;
-
-    const getH = (idx: number) => {
-      const clone = textNode.clone();
-      try {
-        clone.visible = false;
-        figma.currentPage.appendChild(clone);
-        clone.x = textNode.absoluteTransform[0][2];
-        clone.y = textNode.absoluteTransform[1][2];
-
-        if (idx < fullText.length) {
-          clone.deleteCharacters(idx, fullText.length);
+  const tokens: {start: number, end: number}[] = [];
+  let currentWordStart = start;
+  for (let i = start; i < end; i++) {
+     if (fullText[i].match(/[\s\-]/)) {
+        if (i > currentWordStart) {
+           tokens.push({ start: currentWordStart, end: i });
         }
-        clone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
-        if (!isAutoWidth) clone.resize(textNode.width, clone.height);
-        
-        const h = clone.height;
-        clone.remove();
-        return h;
-      } catch (e) {
-        if (clone && !clone.removed) clone.remove();
-        return 0;
-      }
-    };
-
-    const baseHeight = getH(breakPoints[startBpi]);
-
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      const h = getH(breakPoints[mid]);
-      if (h > baseHeight + 0.5) {
-        jumpBpi = mid;
-        high = mid - 1; 
-      } else {
-        low = mid + 1;
-      }
-    }
-
-    if (jumpBpi !== -1) {
-      currentLineStart = breakPoints[jumpBpi - 1];
-
-      // Safe-guard against native newlines falling out of sync
-      const previousNewline = fullText.lastIndexOf('\n', currentLineStart - 1);
-      if (previousNewline >= lineStarts[lineStarts.length - 1]) {
-          currentLineStart = previousNewline + 1;
-      }
-
-      if (currentLineStart > lineStarts[lineStarts.length - 1]) {
-         lineStarts.push(currentLineStart);
-      } else {
-         break;
-      }
-    } else {
-      break; 
-    }
+        currentWordStart = i + 1;
+     }
   }
-  if (lineStarts[lineStarts.length - 1] < fullText.length) {
-    lineStarts.push(fullText.length);
+  if (currentWordStart < end) {
+      tokens.push({ start: currentWordStart, end: end });
   }
 
-  // 2. Measure cumulative heights
-  let verifiedH: number[] = [0];
-  let previousH = 0;
-  for (let l = 1; l < lineStarts.length; l++) {
-    const lineEnd = lineStarts[l];
-    const clone = textNode.clone();
-    clone.visible = false;
-    let h = previousH;
-    try {
-      figma.currentPage.appendChild(clone);
-      clone.x = textNode.absoluteTransform[0][2];
-      clone.y = textNode.absoluteTransform[1][2];
+  const clonePieces: { yCenter: number, box: BoundingBox }[] = [];
+  let rootClone: TextNode | null = null;
+  
+  try {
+     rootClone = textNode.clone();
+     rootClone.visible = true; // Must be true for Figma to compute vector bounds
+     figma.currentPage.appendChild(rootClone);
+     rootClone.x = textNode.absoluteTransform[0][2];
+     rootClone.y = textNode.absoluteTransform[1][2];
 
-      if (lineEnd < fullText.length) clone.deleteCharacters(lineEnd, fullText.length);
-      if (clone.characters.endsWith('\n')) {
-        clone.deleteCharacters(clone.characters.length - 1, clone.characters.length);
-      }
-      
-      clone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
-      if (!isAutoWidth) clone.resize(textNode.width, clone.height);
-      h = clone.height;
-    } catch(e) {} finally { clone.remove(); }
-    verifiedH.push(h);
-    previousH = h;
+     // Clear all native text colors to collapse their vector paths
+     rootClone.setRangeFills(0, fullText.length, []);
+
+     for (const token of tokens) {
+         // Temporarily color just this word black so the vector outline exclusively maps to it
+         rootClone.setRangeFills(token.start, token.end, [{type: 'SOLID', color: {r:0,g:0,b:0}}]);
+         
+         // Flatten a copy of the root clone to obtain the absolute geometric bounding box of the token
+         const isolateClone = rootClone.clone();
+         figma.currentPage.appendChild(isolateClone);
+         
+         const v = figma.flatten([isolateClone]);
+
+         // Convert the Absolute Page Coordinates retrieved from the Vector back to Local Parent Relative Constraints
+         const relX = textNode.x + (v.x - textNode.absoluteTransform[0][2]);
+         const relY = textNode.y + (v.y - textNode.absoluteTransform[1][2]);
+
+         clonePieces.push({
+             yCenter: relY + v.height / 2, 
+             box: {
+                 x: relX, 
+                 y: relY, 
+                 width: v.width, 
+                 height: v.height,
+                 lineHeight: v.height
+             }
+         });
+         v.remove();
+
+         // Revert the token to empty fills for the next iteration
+         rootClone.setRangeFills(token.start, token.end, []);
+     }
+  } catch (e) {
+     console.error('Redaction Flatten Error:', e);
+  } finally {
+     if (rootClone && !rootClone.removed) rootClone.remove();
   }
 
-  // 3. Compute precise Y bounds
-  const lineYBounds: { yTop: number; yBottom: number; lh: number }[] = [];
-  for (let l = 0; l < lineStarts.length - 1; l++) {
-    const lineStart = lineStarts[l];
-    const lineEnd = lineStarts[l + 1];
-
-    if (lineStart >= lineEnd) continue;
-
-    const h = verifiedH[l + 1];
-
-    const lineClone = textNode.clone();
-    lineClone.visible = false;
-    let lh = 0;
-    try {
-      figma.currentPage.appendChild(lineClone);
-      lineClone.x = textNode.absoluteTransform[0][2];
-      lineClone.y = textNode.absoluteTransform[1][2];
-
-      if (lineEnd < fullText.length) lineClone.deleteCharacters(lineEnd, fullText.length);
-      if (lineStart > 0) lineClone.deleteCharacters(0, lineStart);
-      if (lineClone.characters.endsWith('\n')) {
-        lineClone.deleteCharacters(lineClone.characters.length - 1, lineClone.characters.length);
-      }
-      lineClone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
-      if (!isAutoWidth) lineClone.resize(textNode.width, lineClone.height);
-
-      if (lineClone.characters.length === 0) lineClone.characters = ' ';
-      lh = lineClone.height;
-    } catch(e) {} finally { lineClone.remove(); }
-
-    lineYBounds.push({ yTop: h - lh, yBottom: h, lh: lh });
-  }
-
-  const totalTextLayoutHeight = lineYBounds.length > 0 ? lineYBounds[lineYBounds.length - 1].yBottom : 0;
-  let verticalShift = 0;
-  if (textNode.textAutoResize === 'NONE' || textNode.textAutoResize === 'WIDTH_AND_HEIGHT') {
-    const valign = textNode.textAlignVertical;
-    if (valign === 'CENTER') {
-      verticalShift = (textNode.height - totalTextLayoutHeight) / 2;
-    } else if (valign === 'BOTTOM') {
-      verticalShift = textNode.height - totalTextLayoutHeight;
-    }
-  }
-
-  // 4. Assemble rendering blocks efficiently
   const lineBoxes: BoundingBox[] = [];
-  const halign = textNode.textAlignHorizontal;
+  if (clonePieces.length === 0) return [];
 
-  for (let l = 0; l < lineStarts.length - 1; l++) {
-    const lineStart = lineStarts[l];
-    const lineEnd = lineStarts[l + 1];
-    const isLastLineOfParagraph = (l === lineStarts.length - 2) || (fullText[lineEnd - 1] === '\n');
+  // Re-assemble the isolated tokens into sequential line blocks
+  let currentLine = Object.assign({}, clonePieces[0].box);
+  let currentYCenter = clonePieces[0].yCenter;
 
-    if (lineStart >= lineEnd) continue;
-
-    const intersectStart = Math.max(start, lineStart);
-    const intersectEnd = Math.min(end, lineEnd);
-
-    if (intersectStart < intersectEnd) {
-      let lineWidth = 0;
-      let xStartOffset = 0;
-      let xSelectionWidth = 0;
-      let cleanLen = 0;
-
-      const lineClone = textNode.clone();
-      try {
-        lineClone.visible = false;
-        figma.currentPage.appendChild(lineClone);
-        lineClone.x = textNode.absoluteTransform[0][2];
-        lineClone.y = textNode.absoluteTransform[1][2];
-
-        if (lineEnd < fullText.length) lineClone.deleteCharacters(lineEnd, fullText.length);
-        if (lineStart > 0) lineClone.deleteCharacters(0, lineStart);
-
-        cleanLen = lineClone.characters.length;
-        while (cleanLen > 0 && lineClone.characters[cleanLen - 1].match(/[\s\-]/)) cleanLen--;
-        if (cleanLen < lineClone.characters.length) lineClone.deleteCharacters(cleanLen, lineClone.characters.length);
-
-        lineClone.textAutoResize = 'NONE';
-        lineClone.resize(10000, lineClone.height);
-        lineClone.textAutoResize = 'WIDTH_AND_HEIGHT';
-        if (lineClone.characters.length === 0) lineClone.characters = ' '; 
-
-        try {
-          const vectorLine = figma.flatten([lineClone]);
-          lineWidth = vectorLine.width;
-          vectorLine.remove();
-        } catch(e) { lineWidth = lineClone.width; }
-      } catch(e) {} finally { if (!lineClone.removed) lineClone.remove(); }
-
-      let halignShift = 0;
-      if (halign === 'CENTER') halignShift = (textNode.width - lineWidth) / 2;
-      else if (halign === 'RIGHT') halignShift = textNode.width - lineWidth;
-
-      if (intersectStart > lineStart) {
-        const postClone = textNode.clone();
-        try {
-          postClone.visible = false;
-          figma.currentPage.appendChild(postClone);
-          postClone.x = textNode.absoluteTransform[0][2];
-          postClone.y = textNode.absoluteTransform[1][2];
-
-          postClone.deleteCharacters(lineEnd, fullText.length);
-          postClone.deleteCharacters(0, intersectStart);
-
-          let pLen = postClone.characters.length;
-          while (pLen > 0 && postClone.characters[pLen - 1].match(/[\s\-]/)) pLen--;
-          if (pLen < postClone.characters.length) postClone.deleteCharacters(pLen, postClone.characters.length);
-
-          postClone.textAutoResize = 'NONE';
-          postClone.resize(10000, postClone.height);
-          postClone.textAutoResize = 'WIDTH_AND_HEIGHT';
-          if (postClone.characters.length === 0) postClone.characters = ' ';
-          
-          let postWidth = 0;
-          try {
-             const postVector = figma.flatten([postClone]);
-             postWidth = postVector.width;
-             postVector.remove();
-          } catch(e) { postWidth = postClone.width; }
-
-          xStartOffset = Math.max(0, lineWidth - postWidth);
-        } finally { if (!postClone.removed) postClone.remove(); }
-      }
-
-      if (intersectStart === lineStart && intersectEnd === lineEnd && cleanLen >= 0) {
-        xSelectionWidth = lineWidth; 
-      } else {
-        const selClone = textNode.clone();
-        try {
-          selClone.visible = false;
-          figma.currentPage.appendChild(selClone);
-          selClone.x = textNode.absoluteTransform[0][2];
-          selClone.y = textNode.absoluteTransform[1][2];
-
-          selClone.deleteCharacters(intersectEnd, fullText.length);
-          selClone.deleteCharacters(0, intersectStart);
-
-          let sLen = selClone.characters.length;
-          while (sLen > 0 && selClone.characters[sLen - 1].match(/[\s\-]/)) sLen--;
-          if (sLen < selClone.characters.length) selClone.deleteCharacters(sLen, selClone.characters.length);
-
-          selClone.textAutoResize = 'NONE';
-          selClone.resize(10000, selClone.height);
-          selClone.textAutoResize = 'WIDTH_AND_HEIGHT';
-          if (selClone.characters.length === 0) selClone.characters = ' ';
-
-          try {
-             const selVector = figma.flatten([selClone]);
-             xSelectionWidth = selVector.width;
-             selVector.remove();
-          } catch(e) { xSelectionWidth = selClone.width; }
-        } finally { if (!selClone.removed) selClone.remove(); }
-      }
-
-      // Precise Typographic Justification Space-Slack Distribution
-      if (halign === 'JUSTIFIED' && !isLastLineOfParagraph) {
-         if (xSelectionWidth > 0 && cleanLen > 0) {
-            const slack = textNode.width - lineWidth;
-            if (slack > 0) {
-               const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, '');
-               const preText = fullText.substring(lineStart, intersectStart);
-               const selText = fullText.substring(intersectStart, intersectEnd).replace(/[ \u00A0]+$/, '');
-
-               const spacesTotal = (fullLineText.match(/[ \u00A0]/g) || []).length;
-               if (spacesTotal > 0) {
-                  const spaceSlack = slack / spacesTotal;
-                  const spacesPre = (preText.match(/[ \u00A0]/g) || []).length;
-                  const spacesSel = (selText.match(/[ \u00A0]/g) || []).length;
-
-                  xStartOffset += (spacesPre * spaceSlack);
-                  xSelectionWidth += (spacesSel * spaceSlack);
-               }
-               lineWidth = textNode.width;
-               halignShift = 0;
-            }
-         }
-      }
-
-      if (xSelectionWidth > 0) {
-        const bounds = lineYBounds[l];
-        lineBoxes.push({
-          x: textNode.x + halignShift + xStartOffset,
-          y: textNode.y + verticalShift + bounds.yTop,
-          width: xSelectionWidth,
-          height: bounds.lh,
-          lineHeight: bounds.lh
-        });
-      }
-    }
+  for (let i = 1; i < clonePieces.length; i++) {
+     const next = clonePieces[i];
+     // If tokens are mathematically rendered on the same line (allowing 5px layout variance)
+     if (Math.abs(next.yCenter - currentYCenter) < 5) {
+         // Merge Horizontally
+         const rightEdge = next.box.x + next.box.width;
+         currentLine.width = rightEdge - currentLine.x;
+         
+         // Merge Vertically explicitly absorbing any character glyph overhangs
+         const yMax = Math.max(currentLine.y + currentLine.height, next.box.y + next.box.height);
+         currentLine.y = Math.min(currentLine.y, next.box.y);
+         currentLine.height = yMax - currentLine.y;
+         currentLine.lineHeight = currentLine.height;
+     } else {
+         lineBoxes.push(currentLine);
+         currentLine = Object.assign({}, next.box);
+         currentYCenter = next.yCenter;
+     }
   }
+  lineBoxes.push(currentLine);
 
-  return lineBoxes;
+  // Safely intercept blank bounding box outliers before returning
+  const sanitizedBoxes = lineBoxes.filter(b => b.width > 0 && b.height > 0);
+  return sanitizedBoxes;
 }
 
 
