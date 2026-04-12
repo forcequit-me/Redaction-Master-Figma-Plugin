@@ -1,5 +1,6 @@
 Tweak UI
 
+Corner Radius settings should hide during organic mode because this wont apply anyways
 
 True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF - NEEDS TO USE UNION AND THEN FLATTEN AGAIN. WOULD BE COOL IF IT ONLY FLATTENED SELECTED PORTIONS OF TEXT
    >> Complexity: Medium-High | Confidence: 75% | Vibe Code Time: 4-8 hours
