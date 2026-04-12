@@ -1,5 +1,4 @@
 import { getTextNodes, applyRedaction } from './utils/redaction';
-import { PRESETS } from './utils/presets';
 import { RedactionPreset } from './utils/presets';
 
 figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
@@ -32,75 +31,45 @@ figma.on('selectionchange', updateUI);
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'redact') {
-    const { presetId, options } = msg; 
-    const originalPreset = PRESETS.find(p => p.id === presetId) || PRESETS[0];
-    
-    // Create a deep copy of the preset to avoid mutating the global constant
-    // and to ensure we have a fresh object to modify
-    const preset = JSON.parse(JSON.stringify(originalPreset));
+    const { placement, shapeType, options } = msg;
 
-    // Override preset style with custom options
-    if (options) {
-      if (options.color) {
-        preset.style.fillColor = options.color;
+    const opts = options || {};
+
+    const preset: RedactionPreset = {
+      placement: placement || 'over',
+      shapeType: shapeType || 'geometric',
+      style: {
+        fillColor: opts.color || { r: 0, g: 0, b: 0 },
+        fillOpacity: opts.opacity !== undefined ? opts.opacity : 1,
+        cornerRadius: opts.cornerRadius || 0,
+        padding: opts.padding !== undefined
+          ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding }
+          : { top: 0, right: 0, bottom: 0, left: 0 },
+        randomness: opts.randomness || 0,
+        chaos: opts.chaos || 50,
       }
-      
-      if (options.opacity !== undefined) {
-        preset.style.fillOpacity = options.opacity;
-      }
+    };
 
-      if (options.cornerRadius !== undefined) {
-        preset.style.cornerRadius = options.cornerRadius;
-      }
+    // Apply stroke options
+    if (opts.stroke && opts.stroke.enabled) {
+      const hex = options.stroke.color;
+      const r = parseInt(hex.substr(1, 2), 16) / 255;
+      const g = parseInt(hex.substr(3, 2), 16) / 255;
+      const b = parseInt(hex.substr(5, 2), 16) / 255;
 
-      if (options.padding !== undefined) {
-        // Apply uniform padding override
-        const p = options.padding;
-        preset.style.padding = { top: p, right: p, bottom: p, left: p };
-      }
+      preset.style.strokeColor = { r, g, b };
+      preset.style.strokeWeight = options.stroke.width;
+      preset.style.strokeAlign = options.stroke.align;
+      preset.style.strokeJoin = options.stroke.join;
+      preset.style.strokeCap = options.stroke.cap;
 
-      if (options.stroke && options.stroke.enabled) {
-        // Parse hex color from UI
-        const hex = options.stroke.color;
-        const r = parseInt(hex.substr(1, 2), 16) / 255;
-        const g = parseInt(hex.substr(3, 2), 16) / 255;
-        const b = parseInt(hex.substr(5, 2), 16) / 255;
-
-        preset.style.strokeColor = { r, g, b };
-        preset.style.strokeWeight = options.stroke.width;
-        preset.style.strokeAlign = options.stroke.align;
-        preset.style.strokeJoin = options.stroke.join;
-        preset.style.strokeCap = options.stroke.cap;
-
-        if (options.stroke.dashes) {
-           const dashes = options.stroke.dashes.split(',')
-             .map((s: string) => parseFloat(s.trim()))
-             .filter((n: number) => !isNaN(n));
-           
-           if (dashes.length > 0) {
-             preset.style.dashPattern = dashes;
-           }
+      if (options.stroke.dashes) {
+        const dashes = options.stroke.dashes.split(',')
+          .map((s: string) => parseFloat(s.trim()))
+          .filter((n: number) => !isNaN(n));
+        if (dashes.length > 0) {
+          preset.style.dashPattern = dashes;
         }
-
-      } else {
-        // explicitly remove stroke if not enabled/overridden? 
-        // Or just let preset default (if any) apply? 
-        // User probably expects "Stroke" checkbox OFF means NO stroke.
-        // But presets might have stroke? None of the current presets do.
-        // But if I want to strictly follow the UI:
-        if (options.stroke && options.stroke.enabled === false) {
-           delete preset.style.strokeWeight;
-           delete preset.style.strokeColor;
-        }
-      }
-
-      // Apply randomness and chaos to all styles if specified
-      if (options.randomness !== undefined) {
-        preset.style.randomness = options.randomness;
-      }
-
-      if (options.chaos !== undefined) {
-        preset.style.chaos = options.chaos;
       }
     }
 

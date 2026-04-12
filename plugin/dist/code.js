@@ -38,17 +38,13 @@
     return r;
   }
   function applyRedaction(textNode, preset, textRange) {
-    const { textMode, style } = preset;
-    if (textMode === "outline") {
-      textNode.textDecoration = figma.mixed;
-      return;
-    }
+    const { placement, shapeType, style } = preset;
     const start = textRange ? textRange.start : 0;
     const end = textRange ? textRange.end : textNode.characters.length;
     applyPartialRedaction(textNode, preset, start, end);
   }
   function applyPartialRedaction(textNode, preset, start, end) {
-    const { style, textMode } = preset;
+    const { style, placement } = preset;
     const boxes = getTextRangeBoundingBoxes(textNode, start, end);
     if (!boxes || boxes.length === 0) {
       return;
@@ -123,17 +119,16 @@
         rects.push(rect);
       }
     }
-    if (textMode === "negative") {
+    if (placement === "under") {
       for (const r of rects) {
         parent.insertChild(nodeIndex, r);
       }
-      if (style.textColor) {
-        textNode.setRangeFills(start, end, [{
-          type: "SOLID",
-          color: style.textColor,
-          opacity: style.textOpacity || 1
-        }]);
-      }
+      const autoTextColor = style.textColor || { r: 1, g: 1, b: 1 };
+      textNode.setRangeFills(start, end, [{
+        type: "SOLID",
+        color: autoTextColor,
+        opacity: style.textOpacity || 1
+      }]);
     } else {
       for (const r of rects) {
         parent.insertChild(nodeIndex + 1, r);
@@ -479,52 +474,6 @@
     return textNodes;
   }
 
-  // utils/presets.ts
-  var PRESETS = [
-    {
-      id: "pdf-bar",
-      name: "PDF Black Bar",
-      category: "digital",
-      textMode: "hidden",
-      style: {
-        fillColor: { r: 0, g: 0, b: 0 },
-        fillOpacity: 1,
-        cornerRadius: 0,
-        padding: { top: 1, right: 0, bottom: 3, left: 0 }
-      }
-    },
-    {
-      id: "marker-black",
-      name: "Marker Redaction",
-      category: "human",
-      textMode: "hidden",
-      style: {
-        fillColor: { r: 0, g: 0, b: 0 },
-        fillOpacity: 0.85,
-        cornerRadius: 2,
-        // Zero padding for tight fit without overlap
-        padding: { top: 1, right: 0, bottom: 4, left: 0 },
-        rotationVariance: 1,
-        heightVariance: 1.5
-      }
-    },
-    {
-      id: "highlighter",
-      name: "Highlighter",
-      category: "digital",
-      textMode: "negative",
-      style: {
-        fillColor: { r: 0.1, g: 0.1, b: 0.1 },
-        fillOpacity: 1,
-        textColor: { r: 1, g: 1, b: 1 },
-        textOpacity: 1,
-        cornerRadius: 4,
-        padding: { top: 2, right: 1, bottom: 2, left: 1 }
-        // Reduced horizontal padding
-      }
-    }
-  ];
-
   // code.ts
   figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
   function updateUI() {
@@ -549,50 +498,35 @@
   figma.on("selectionchange", updateUI);
   figma.ui.onmessage = async (msg) => {
     if (msg.type === "redact") {
-      const { presetId, options } = msg;
-      const originalPreset = PRESETS.find((p) => p.id === presetId) || PRESETS[0];
-      const preset = JSON.parse(JSON.stringify(originalPreset));
-      if (options) {
-        if (options.color) {
-          preset.style.fillColor = options.color;
+      const { placement, shapeType, options } = msg;
+      const opts = options || {};
+      const preset = {
+        placement: placement || "over",
+        shapeType: shapeType || "geometric",
+        style: {
+          fillColor: opts.color || { r: 0, g: 0, b: 0 },
+          fillOpacity: opts.opacity !== void 0 ? opts.opacity : 1,
+          cornerRadius: opts.cornerRadius || 0,
+          padding: opts.padding !== void 0 ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding } : { top: 0, right: 0, bottom: 0, left: 0 },
+          randomness: opts.randomness || 0,
+          chaos: opts.chaos || 50
         }
-        if (options.opacity !== void 0) {
-          preset.style.fillOpacity = options.opacity;
-        }
-        if (options.cornerRadius !== void 0) {
-          preset.style.cornerRadius = options.cornerRadius;
-        }
-        if (options.padding !== void 0) {
-          const p = options.padding;
-          preset.style.padding = { top: p, right: p, bottom: p, left: p };
-        }
-        if (options.stroke && options.stroke.enabled) {
-          const hex = options.stroke.color;
-          const r = parseInt(hex.substr(1, 2), 16) / 255;
-          const g = parseInt(hex.substr(3, 2), 16) / 255;
-          const b = parseInt(hex.substr(5, 2), 16) / 255;
-          preset.style.strokeColor = { r, g, b };
-          preset.style.strokeWeight = options.stroke.width;
-          preset.style.strokeAlign = options.stroke.align;
-          preset.style.strokeJoin = options.stroke.join;
-          preset.style.strokeCap = options.stroke.cap;
-          if (options.stroke.dashes) {
-            const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
-            if (dashes.length > 0) {
-              preset.style.dashPattern = dashes;
-            }
+      };
+      if (opts.stroke && opts.stroke.enabled) {
+        const hex = options.stroke.color;
+        const r = parseInt(hex.substr(1, 2), 16) / 255;
+        const g = parseInt(hex.substr(3, 2), 16) / 255;
+        const b = parseInt(hex.substr(5, 2), 16) / 255;
+        preset.style.strokeColor = { r, g, b };
+        preset.style.strokeWeight = options.stroke.width;
+        preset.style.strokeAlign = options.stroke.align;
+        preset.style.strokeJoin = options.stroke.join;
+        preset.style.strokeCap = options.stroke.cap;
+        if (options.stroke.dashes) {
+          const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
+          if (dashes.length > 0) {
+            preset.style.dashPattern = dashes;
           }
-        } else {
-          if (options.stroke && options.stroke.enabled === false) {
-            delete preset.style.strokeWeight;
-            delete preset.style.strokeColor;
-          }
-        }
-        if (options.randomness !== void 0) {
-          preset.style.randomness = options.randomness;
-        }
-        if (options.chaos !== void 0) {
-          preset.style.chaos = options.chaos;
         }
       }
       const selection = figma.currentPage.selection;

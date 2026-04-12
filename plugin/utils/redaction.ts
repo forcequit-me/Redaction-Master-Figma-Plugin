@@ -59,12 +59,7 @@ export function applyRedaction(
   preset: RedactionPreset,
   textRange?: { start: number; end: number }
 ): void {
-  const { textMode, style } = preset;
-
-  if (textMode === 'outline') {
-    textNode.textDecoration = figma.mixed;
-    return;
-  }
+  const { placement, shapeType, style } = preset;
 
   const start = textRange ? textRange.start : 0;
   const end = textRange ? textRange.end : textNode.characters.length;
@@ -78,7 +73,7 @@ function applyPartialRedaction(
   start: number,
   end: number
 ): void {
-  const { style, textMode } = preset;
+  const { style, placement } = preset;
   const boxes = getTextRangeBoundingBoxes(textNode, start, end);
   
   if (!boxes || boxes.length === 0) {
@@ -160,17 +155,16 @@ function applyPartialRedaction(
     }
   }
 
-  if (textMode === 'negative') {
+  if (placement === 'under') {
     for (const r of rects) {
       parent.insertChild(nodeIndex, r);
     }
-    if (style.textColor) {
-      textNode.setRangeFills(start, end, [{
-        type: 'SOLID',
-        color: style.textColor,
-        opacity: style.textOpacity || 1
-      }]);
-    }
+    const autoTextColor = style.textColor || { r: 1, g: 1, b: 1 };
+    textNode.setRangeFills(start, end, [{
+      type: 'SOLID',
+      color: autoTextColor,
+      opacity: style.textOpacity || 1
+    }]);
   } else {
     for (const r of rects) {
       parent.insertChild(nodeIndex + 1, r);
