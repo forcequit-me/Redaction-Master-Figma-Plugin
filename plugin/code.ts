@@ -31,13 +31,15 @@ figma.on('selectionchange', updateUI);
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'redact') {
-    const { placement, shapeType, options } = msg;
+    const { placement, shapeType, brushStyle, brushAngled, options } = msg;
 
     const opts = options || {};
 
     const preset: RedactionPreset = {
       placement: placement || 'over',
       shapeType: shapeType || 'geometric',
+      brushStyle: brushStyle || 'new-wave',
+      brushAngled: brushAngled === true,
       style: {
         fillColor: opts.color || { r: 0, g: 0, b: 0 },
         fillOpacity: opts.opacity !== undefined ? opts.opacity : 1,

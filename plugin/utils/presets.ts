@@ -35,4 +35,6 @@ export interface RedactionPreset {
   placement: 'over' | 'under';
   shapeType: 'geometric' | 'organic';
   style: RedactionStyle;
+  brushStyle?: string;   // key into ORGANIC_BRUSHES registry
+  brushAngled?: boolean; // use angled variant svg
 }

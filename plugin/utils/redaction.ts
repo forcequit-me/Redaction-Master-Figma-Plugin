@@ -102,7 +102,9 @@ function applyPartialRedaction(
           width: clampedWidth,
           height: clampedHeight
         },
-        style
+        style,
+        preset.brushStyle,
+        preset.brushAngled
       );
       rects.push(marker);
     } else if (style.randomness && style.randomness > 0) {

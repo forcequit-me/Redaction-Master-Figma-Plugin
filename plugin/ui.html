@@ -623,9 +623,55 @@
     </div>
     <div class="control-group" id="brushStyleGroup" style="display: none;">
       <label class="label-secondary">Brush Style</label>
-      <select id="brushStyleSelect" class="figma-select" disabled>
-        <option value="">No brush styles available</option>
-      </select>
+      <div style="display: flex; gap: var(--spacing-xs); align-items: center;">
+        <select id="brushStyleSelect" style="flex: 1;">
+          <option value="new-wave">New Wave</option>
+          <option value="biopic">Biopic</option>
+          <option value="blockbuster">Blockbuster</option>
+          <option value="bubblegum">Bubblegum</option>
+          <option value="do-wop">Do-wop</option>
+          <option value="drone">Drone</option>
+          <option value="epic">Epic</option>
+          <option value="grindhouse">Grindhouse</option>
+          <option value="hardboiled">Hardboiled</option>
+          <option value="heist">Heist</option>
+          <option value="honky-tonk">Honky-tonk</option>
+          <option value="melodrama">Melodrama</option>
+          <option value="noir">Noir</option>
+          <option value="oil">Oil</option>
+          <option value="propaganda">Propaganda</option>
+          <option value="rom-com">Rom-com</option>
+          <option value="screamo">Screamo</option>
+          <option value="screwball">Screwball</option>
+          <option value="shoegaze">Shoegaze</option>
+          <option value="slasher">Slasher</option>
+          <option value="spaghetti-western">Spaghetti Western</option>
+          <option value="spoken-word">Spoken Word</option>
+          <option value="vaporwave">Vaporwave</option>
+          <option value="verite">V&#233;rit&#233;</option>
+          <option value="witch-house">Witch House</option>
+        </select>
+        <button id="brushAngledBtn" title="Toggle angled variant" style="
+          width: 30px;
+          height: 30px;
+          min-width: 30px;
+          padding: 0;
+          border: 1px solid var(--figma-color-border);
+          border-radius: var(--radius-sm);
+          background: transparent;
+          color: var(--figma-color-text-secondary);
+          font-size: 16px;
+          font-weight: 600;
+          font-family: monospace;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+          flex-shrink: 0;
+          line-height: 1;
+        ">|</button>
+      </div>
     </div>
   </div>
 
@@ -2597,6 +2643,8 @@
 // =====================================================
 let currentPlacement = 'over';
 let currentShapeType = 'geometric';
+let currentBrushStyle = 'new-wave';
+let currentBrushAngled = false;
 let isHumanErrorEnabled = false;
 let isStrokeEnabled = false;
 
@@ -3067,6 +3115,29 @@ initTogglePair(shapeTypeToggle, (value) => {
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
 });
 
+// Brush style dropdown
+const brushStyleSelect = document.getElementById('brushStyleSelect');
+brushStyleSelect.addEventListener('change', () => {
+  currentBrushStyle = brushStyleSelect.value;
+});
+
+// Angled toggle button
+const brushAngledBtn = document.getElementById('brushAngledBtn');
+brushAngledBtn.addEventListener('click', () => {
+  currentBrushAngled = !currentBrushAngled;
+  if (currentBrushAngled) {
+    brushAngledBtn.textContent = '/';
+    brushAngledBtn.style.background = 'var(--figma-color-primary)';
+    brushAngledBtn.style.color = 'var(--figma-color-text-onbrand)';
+    brushAngledBtn.style.borderColor = 'var(--figma-color-primary)';
+  } else {
+    brushAngledBtn.textContent = '|';
+    brushAngledBtn.style.background = 'transparent';
+    brushAngledBtn.style.color = 'var(--figma-color-text-secondary)';
+    brushAngledBtn.style.borderColor = 'var(--figma-color-border)';
+  }
+});
+
 // Human Error toggle
 humanErrorToggle.onclick = () => {
   isHumanErrorEnabled = !isHumanErrorEnabled;
@@ -3214,6 +3285,8 @@ redactBtn.onclick = () => {
       type: 'redact',
       placement: currentPlacement,
       shapeType: currentShapeType,
+      brushStyle: currentBrushStyle,
+      brushAngled: currentBrushAngled,
       options: {
         color: { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255 },
         opacity: opacity,
