@@ -1,4 +1,5 @@
 import { RedactionPreset, RedactionStyle } from './presets';
+import { createOrganicMarker } from './organic';
 
 let randomHistory: number[] = [];
 export function getSpacedRandom(chaosLevel: number = 50): number {
@@ -93,7 +94,18 @@ function applyPartialRedaction(
     const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
     const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
 
-    if (style.randomness && style.randomness > 0) {
+    if (preset.shapeType === 'organic') {
+      const marker = createOrganicMarker(
+        {
+          x: bbox.x - padding.left,
+          y: bbox.y - padding.top,
+          width: clampedWidth,
+          height: clampedHeight
+        },
+        style
+      );
+      rects.push(marker);
+    } else if (style.randomness && style.randomness > 0) {
       const vector = figma.createVector();
       const variance = (val: number) => (getSpacedRandom(style.chaos !== undefined ? style.chaos : 50) - 0.5) * val * (style.randomness! / 100);
       const maxJitter = Math.min(clampedWidth, clampedHeight) * 0.1;
