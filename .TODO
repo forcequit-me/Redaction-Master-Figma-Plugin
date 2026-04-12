@@ -4,6 +4,8 @@ Set Defaults for all slider settings for each style. + Review negative/positive 
    >> the right defaults from a UX perspective, not the code.
 
 
+Color Swatches?
+
 Sides of marker rectangles to more accurately simulate hand-drawn markers -- this could have multiple customized presets just like figma natively does already. The only method to do this is make actual vector graphics with the stroke styling to make it look more like an actual marker that isn't just a perfect rectangle I would need to generate a bunch of different ones based on all of the available options in figma since these stylings are not exposed to the figma API at all we would then need to manually add them and position them and stretch them to fit over the relevant content I'm not really sure if this is doable or not don't give me a ******** answer about it would you bet $100 that this is possible
    >> Complexity: High | Confidence: 40-50% | Vibe Code Time: 8-20+ hours (if feasible)
    >> Figma plugin API does NOT expose stroke cap/join/dash customization on
