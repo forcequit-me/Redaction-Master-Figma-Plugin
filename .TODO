@@ -1,6 +1,4 @@
-Color Swatches?
-
-Expand Organic Brushes
+Tweak UI
 
 
 True Redaction mode (Destructive vectorizing + flattening of text vector and redaction shape together) this will make text actually redacted PERMANENTLY especially when exporting for PDF - NEEDS TO USE UNION AND THEN FLATTEN AGAIN. WOULD BE COOL IF IT ONLY FLATTENED SELECTED PORTIONS OF TEXT
@@ -18,6 +16,8 @@ Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all
    >> matches, auto-place redaction shapes. Custom templates are just regex with
    >> a UI. Main friction is accurate character-level positioning from
    >> node.getRangeBounds(), which is likely already in existing redaction logic.
+
+Color Swatches? for color pickers both?
 
 
 Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
