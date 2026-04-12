@@ -601,6 +601,232 @@
     box-shadow: none !important;
   }
 
+  /* ====================================================
+     Custom Brush Dropdown
+     ==================================================== */
+  .brush-row {
+    display: flex;
+    gap: var(--spacing-xs);
+    align-items: flex-start;
+  }
+
+  .brush-dropdown-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brush-trigger {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 30px;
+    padding: 0 8px 0 6px;
+    background: var(--figma-color-bg);
+    border: 1px solid var(--figma-color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease;
+    box-sizing: border-box;
+  }
+
+  .brush-trigger:hover {
+    border-color: var(--figma-color-border-hover);
+  }
+
+  .brush-trigger.is-open {
+    border-color: var(--figma-color-primary);
+    box-shadow: 0 0 0 1px var(--figma-color-primary);
+  }
+
+  .brush-trigger-thumb {
+    width: 54px;
+    height: 18px;
+    overflow: hidden;
+    flex-shrink: 0;
+    opacity: 0.9;
+  }
+
+  .brush-trigger-thumb svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .brush-trigger-thumb svg * { fill: rgba(255,255,255,0.85) !important; stroke: none !important; }
+
+  .brush-trigger-name {
+    flex: 1;
+    font-size: 11px;
+    font-family: var(--font-stack);
+    color: var(--figma-color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brush-trigger-caret {
+    flex-shrink: 0;
+    color: var(--figma-color-text-secondary);
+    transition: transform 0.15s ease;
+    margin-left: 2px;
+  }
+
+  .brush-trigger.is-open .brush-trigger-caret {
+    transform: rotate(180deg);
+  }
+
+  /* The inline panel */
+  .brush-panel {
+    display: none;
+    margin-top: 3px;
+    background: var(--figma-color-bg-secondary);
+    border: 1px solid var(--figma-color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .brush-panel.is-open {
+    display: block;
+    animation: brushOpen 0.12s ease;
+  }
+
+  @keyframes brushOpen {
+    from { opacity: 0; transform: translateY(-3px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .brush-panel-scroll {
+    max-height: 232px;
+    overflow-y: auto;
+    padding: 3px;
+    scrollbar-width: thin;
+    scrollbar-color: #4a4a4a transparent;
+  }
+
+  .brush-panel-scroll::-webkit-scrollbar {
+    width: 3px;
+  }
+
+  .brush-panel-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .brush-panel-scroll::-webkit-scrollbar-thumb {
+    background: #4a4a4a;
+    border-radius: 2px;
+  }
+
+  .brush-panel-scroll::-webkit-scrollbar-thumb:hover {
+    background: #666;
+  }
+
+  .brush-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    height: 34px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.08s ease;
+  }
+
+  .brush-item:hover {
+    background: var(--figma-color-bg-hover);
+  }
+
+  .brush-item.is-selected {
+    background: rgba(8, 135, 160, 0.12);
+    border-color: rgba(8, 135, 160, 0.35);
+  }
+
+  .brush-item-name {
+    font-size: 11px;
+    font-family: var(--font-stack);
+    color: var(--figma-color-text-secondary);
+    width: 75px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brush-item.is-selected .brush-item-name {
+    color: var(--figma-color-primary);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .brush-item-preview {
+    flex: 1;
+    height: 22px;
+    overflow: hidden;
+    opacity: 0.55;
+  }
+
+  .brush-item.is-selected .brush-item-preview {
+    opacity: 1;
+  }
+
+  .brush-item-preview svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .brush-item-preview svg * { fill: rgba(255,255,255,0.9) !important; stroke: none !important; }
+
+  .brush-item-check {
+    flex-shrink: 0;
+    width: 12px;
+    color: var(--figma-color-primary);
+    visibility: hidden;
+  }
+
+  .brush-item.is-selected .brush-item-check {
+    visibility: visible;
+  }
+
+  /* Loading state skeleton */
+  .brush-loading {
+    padding: 12px 8px;
+    font-size: 11px;
+    color: var(--figma-color-text-tertiary);
+    text-align: center;
+  }
+
+  /* Angled toggle */
+  #brushAngledBtn {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--figma-color-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--figma-color-text-secondary);
+    font-size: 15px;
+    font-weight: 700;
+    font-family: monospace;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+    flex-shrink: 0;
+    line-height: 1;
+    margin-top: 0;
+  }
+
+  #brushAngledBtn.is-angled {
+    background: var(--figma-color-primary);
+    color: var(--figma-color-text-onbrand);
+    border-color: var(--figma-color-primary);
+  }
+
 </style>
 
 <div id="app">
@@ -623,54 +849,24 @@
     </div>
     <div class="control-group" id="brushStyleGroup" style="display: none;">
       <label class="label-secondary">Brush Style</label>
-      <div style="display: flex; gap: var(--spacing-xs); align-items: center;">
-        <select id="brushStyleSelect" style="flex: 1;">
-          <option value="new-wave">New Wave</option>
-          <option value="biopic">Biopic</option>
-          <option value="blockbuster">Blockbuster</option>
-          <option value="bubblegum">Bubblegum</option>
-          <option value="do-wop">Do-wop</option>
-          <option value="drone">Drone</option>
-          <option value="epic">Epic</option>
-          <option value="grindhouse">Grindhouse</option>
-          <option value="hardboiled">Hardboiled</option>
-          <option value="heist">Heist</option>
-          <option value="honky-tonk">Honky-tonk</option>
-          <option value="melodrama">Melodrama</option>
-          <option value="noir">Noir</option>
-          <option value="oil">Oil</option>
-          <option value="propaganda">Propaganda</option>
-          <option value="rom-com">Rom-com</option>
-          <option value="screamo">Screamo</option>
-          <option value="screwball">Screwball</option>
-          <option value="shoegaze">Shoegaze</option>
-          <option value="slasher">Slasher</option>
-          <option value="spaghetti-western">Spaghetti Western</option>
-          <option value="spoken-word">Spoken Word</option>
-          <option value="vaporwave">Vaporwave</option>
-          <option value="verite">V&#233;rit&#233;</option>
-          <option value="witch-house">Witch House</option>
-        </select>
-        <button id="brushAngledBtn" title="Toggle angled variant" style="
-          width: 30px;
-          height: 30px;
-          min-width: 30px;
-          padding: 0;
-          border: 1px solid var(--figma-color-border);
-          border-radius: var(--radius-sm);
-          background: transparent;
-          color: var(--figma-color-text-secondary);
-          font-size: 16px;
-          font-weight: 600;
-          font-family: monospace;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
-          flex-shrink: 0;
-          line-height: 1;
-        ">|</button>
+      <div class="brush-row">
+        <div class="brush-dropdown-wrap">
+          <!-- Trigger -->
+          <div id="brushTrigger" class="brush-trigger" role="button" aria-haspopup="listbox" aria-expanded="false">
+            <div class="brush-trigger-thumb" id="brushTriggerThumb"></div>
+            <span class="brush-trigger-name" id="brushTriggerName">New Wave</span>
+            <svg class="brush-trigger-caret" width="8" height="5" viewBox="0 0 8 5" fill="none">
+              <path d="M1 1L4 4L7 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <!-- Inline panel -->
+          <div id="brushPanel" class="brush-panel" role="listbox">
+            <div class="brush-panel-scroll" id="brushPanelScroll">
+              <div class="brush-loading" id="brushLoading">Loading brushes…</div>
+            </div>
+          </div>
+        </div>
+        <button id="brushAngledBtn" title="Toggle angled variant">|</button>
       </div>
     </div>
   </div>
@@ -3109,33 +3305,154 @@ initTogglePair(placementToggle, (value) => {
   currentPlacement = value;
 });
 
-initTogglePair(shapeTypeToggle, (value) => {
-  currentShapeType = value;
-  brushStyleGroup.style.display = (value === 'organic') ? 'block' : 'none';
+// =====================================================
+// BRUSH DROPDOWN
+// =====================================================
+let brushSvgsLoaded = false;
+let brushItems = []; // { id, label, svg }
+
+const brushTrigger    = document.getElementById('brushTrigger');
+const brushTriggerThumb = document.getElementById('brushTriggerThumb');
+const brushTriggerName  = document.getElementById('brushTriggerName');
+const brushPanel      = document.getElementById('brushPanel');
+const brushPanelScroll = document.getElementById('brushPanelScroll');
+const brushLoading    = document.getElementById('brushLoading');
+const brushAngledBtn  = document.getElementById('brushAngledBtn');
+
+function makeSvgEl(svgString) {
+  // Parse the SVG string, strip width/height attrs so CSS sizing takes over
+  const container = document.createElement('div');
+  container.innerHTML = svgString;
+  const svgEl = container.querySelector('svg');
+  if (svgEl) {
+    svgEl.removeAttribute('width');
+    svgEl.removeAttribute('height');
+    svgEl.style.width = '100%';
+    svgEl.style.height = '100%';
+  }
+  return container.firstElementChild;
+}
+
+function setTriggerThumb(svgString) {
+  brushTriggerThumb.innerHTML = '';
+  if (svgString) {
+    const el = makeSvgEl(svgString);
+    if (el) brushTriggerThumb.appendChild(el);
+  }
+}
+
+function buildBrushItems(brushes) {
+  brushItems = brushes;
+  if (brushLoading) brushLoading.remove();
+  brushPanelScroll.innerHTML = '';
+
+  brushes.forEach(b => {
+    const item = document.createElement('div');
+    item.className = 'brush-item' + (b.id === currentBrushStyle ? ' is-selected' : '');
+    item.dataset.id = b.id;
+    item.setAttribute('role', 'option');
+
+    // Check icon (teal tick)
+    const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    check.setAttribute('class', 'brush-item-check');
+    check.setAttribute('width', '10');
+    check.setAttribute('height', '10');
+    check.setAttribute('viewBox', '0 0 10 10');
+    check.setAttribute('fill', 'none');
+    check.innerHTML = '<path d="M1.5 5L4 7.5L8.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+
+    // Name
+    const nameEl = document.createElement('span');
+    nameEl.className = 'brush-item-name';
+    nameEl.textContent = b.label;
+
+    // SVG preview
+    const previewEl = document.createElement('div');
+    previewEl.className = 'brush-item-preview';
+    if (b.svg) {
+      const svgEl = makeSvgEl(b.svg);
+      if (svgEl) previewEl.appendChild(svgEl);
+    }
+
+    item.appendChild(check);
+    item.appendChild(nameEl);
+    item.appendChild(previewEl);
+
+    item.addEventListener('click', () => selectBrush(b.id, b.label, b.svg));
+    brushPanelScroll.appendChild(item);
+  });
+
+  // Scroll selected item into view
+  const selected = brushPanelScroll.querySelector('.is-selected');
+  if (selected) selected.scrollIntoView({ block: 'nearest' });
+}
+
+function selectBrush(id, label, svg) {
+  currentBrushStyle = id;
+  brushTriggerName.textContent = label;
+  setTriggerThumb(svg);
+  // Update item states
+  brushPanelScroll.querySelectorAll('.brush-item').forEach(el => {
+    el.classList.toggle('is-selected', el.dataset.id === id);
+  });
+  closeBrushPanel();
+}
+
+function openBrushPanel() {
+  brushPanel.classList.add('is-open');
+  brushTrigger.classList.add('is-open');
+  brushTrigger.setAttribute('aria-expanded', 'true');
+  // Lazy-load SVG data on first open
+  if (!brushSvgsLoaded) {
+    parent.postMessage({ pluginMessage: { type: 'get-brush-svgs' } }, '*');
+  }
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
+}
+
+function closeBrushPanel() {
+  brushPanel.classList.remove('is-open');
+  brushTrigger.classList.remove('is-open');
+  brushTrigger.setAttribute('aria-expanded', 'false');
+  requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
+}
+
+function toggleBrushPanel() {
+  if (brushPanel.classList.contains('is-open')) {
+    closeBrushPanel();
+  } else {
+    openBrushPanel();
+  }
+}
+
+brushTrigger.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleBrushPanel();
 });
 
-// Brush style dropdown
-const brushStyleSelect = document.getElementById('brushStyleSelect');
-brushStyleSelect.addEventListener('change', () => {
-  currentBrushStyle = brushStyleSelect.value;
+// Close when clicking outside
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.brush-dropdown-wrap')) {
+    closeBrushPanel();
+  }
 });
 
 // Angled toggle button
-const brushAngledBtn = document.getElementById('brushAngledBtn');
 brushAngledBtn.addEventListener('click', () => {
   currentBrushAngled = !currentBrushAngled;
   if (currentBrushAngled) {
     brushAngledBtn.textContent = '/';
-    brushAngledBtn.style.background = 'var(--figma-color-primary)';
-    brushAngledBtn.style.color = 'var(--figma-color-text-onbrand)';
-    brushAngledBtn.style.borderColor = 'var(--figma-color-primary)';
+    brushAngledBtn.classList.add('is-angled');
   } else {
     brushAngledBtn.textContent = '|';
-    brushAngledBtn.style.background = 'transparent';
-    brushAngledBtn.style.color = 'var(--figma-color-text-secondary)';
-    brushAngledBtn.style.borderColor = 'var(--figma-color-border)';
+    brushAngledBtn.classList.remove('is-angled');
   }
+});
+
+// Shape type toggle — show/hide brush group
+initTogglePair(shapeTypeToggle, (value) => {
+  currentShapeType = value;
+  brushStyleGroup.style.display = (value === 'organic') ? 'block' : 'none';
+  requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
 });
 
 // Human Error toggle
@@ -3313,6 +3630,15 @@ window.onmessage = event => {
   if (msg.type === 'update-info') {
     info.textContent = msg.text;
     redactBtn.disabled = !msg.canRedact;
+  }
+
+  if (msg.type === 'brush-svgs' && msg.brushes) {
+    brushSvgsLoaded = true;
+    buildBrushItems(msg.brushes);
+    // Update trigger thumb with the current brush's svg
+    const current = msg.brushes.find(b => b.id === currentBrushStyle);
+    if (current) setTriggerThumb(current.svg);
+    requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
   }
 };
 

@@ -1,5 +1,6 @@
 import { getTextNodes, applyRedaction } from './utils/redaction';
 import { RedactionPreset } from './utils/presets';
+import { ORGANIC_BRUSHES } from './utils/organic';
 
 figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
 
@@ -138,6 +139,15 @@ figma.ui.onmessage = async (msg) => {
     figma.closePlugin();
   }
   
+  if (msg.type === 'get-brush-svgs') {
+    const brushes = Object.entries(ORGANIC_BRUSHES).map(([id, entry]) => ({
+      id,
+      label: entry.label,
+      svg: entry.svg,
+    }));
+    figma.ui.postMessage({ type: 'brush-svgs', brushes });
+  }
+
   if (msg.type === 'resize') {
     figma.ui.resize(300, msg.height);
   }

@@ -805,6 +805,14 @@
     if (msg.type === "close-plugin") {
       figma.closePlugin();
     }
+    if (msg.type === "get-brush-svgs") {
+      const brushes = Object.entries(ORGANIC_BRUSHES).map(([id, entry]) => ({
+        id,
+        label: entry.label,
+        svg: entry.svg
+      }));
+      figma.ui.postMessage({ type: "brush-svgs", brushes });
+    }
     if (msg.type === "resize") {
       figma.ui.resize(300, msg.height);
     }
