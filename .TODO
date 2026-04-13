@@ -1,6 +1,6 @@
 ### Improve true redaction mode for partial selection by using symbols with same width as replaced letters
    >> Partial_True_Redaction_Handoff.md
-   
+
        Manual QA in Figma (no automated tests):
      1. cd plugin && npm run build
      2. Load plugin in Figma dev mode
@@ -12,6 +12,10 @@
        - Mixed-font text node (no font-loading error)
        - Copy/paste from result doesn't reveal redacted text
        - Surviving text = text nodes, not vectors
+
+   >> There is a tiny bit of issue when there is wrapped text the positioning gets a bit messed up after the text is split into different pieces
+
+   >> also mixed font makes 2 redaction boxes instead of 1 even if whole text node is selected
 
 
 ### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
