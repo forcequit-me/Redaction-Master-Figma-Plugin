@@ -1,36 +1,37 @@
-Tweak UI
+### Improve true redaction mode for partial selection by using symbols with same width as replaced letters
+   >> Partial_True_Redaction_Handoff.md
 
-Improve true redaction mode for partial selection by using symbols with same width as replaced letters
 
-
-Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
+### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
    >> Complexity: Medium | Confidence: 85%
    >> Walk all text nodes, run regex patterns, get character bounding boxes for
    >> matches, auto-place redaction shapes. Custom templates are just regex with
    >> a UI. Main friction is accurate character-level positioning from
    >> node.getRangeBounds(), which is likely already in existing redaction logic.
 
-Color Swatches? for color pickers both?
 
-Optimize UI/Final Tweaks
+### Color Swatches? for color pickers both?
 
 
-Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
+### Optimize UI/Final Tweaks
+
+
+### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
    >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
    >> Typical wins: batch node operations, reduce figma.currentPage traversals,
    >> debounce UI updates. Profile first for best results.
 
 
-check all actions in console for any errors
+### check all actions in console for any errors
    >> Complexity: Low | Confidence: 95% | Vibe Code Time: 30 min - 1 hour
    >> Manual QA pass. Run every action, watch console, fix what breaks.
 
 
-
 ================================================================================
-PRIORITY RECOMMENDATION (bang for buck):
+PRIORITY RECOMMENDATION:
 ================================================================================
-   1. True Redaction                  -- Strong differentiator for the plugin
-   2. Auto Redaction                  -- High-value feature, moderate effort
-   3. Optimize                        -- Do after features stabilize
-   4. Console error check             -- Housekeeping, prevents user-facing bugs
+   1. Auto Redaction                  -- High-value feature, moderate effort
+   2. Tweak UI                        -- High Value
+   3. Color Swatches                  -- Medium Value
+   4. Optimize                        -- Do after features stabilize
+   5. Console error check             -- Housekeeping, prevents user-facing bugs
