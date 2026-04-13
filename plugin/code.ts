@@ -1,10 +1,61 @@
 import { getTextNodes, applyRedaction } from './utils/redaction';
-import { RedactionPreset } from './utils/presets';
+import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
 
 figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
 
+function replaceWithFiller(textNode: TextNode, start: number, end: number): void {
+  const original = textNode.characters.substring(start, end);
+  const filler = original.split('').map(c => {
+    if (c === ' ') return ' ';
+    if (c >= 'A' && c <= 'Z') return 'X';
+    return 'x';
+  }).join('');
+  textNode.deleteCharacters(start, end);
+  textNode.insertCharacters(start, filler);
+  textNode.setRangeFills(start, start + filler.length, [{
+    type: 'SOLID',
+    color: { r: 0, g: 0, b: 0 },
+    opacity: 0
+  }]);
+}
 
+function applyStyleToFlattened(node: VectorNode, style: RedactionStyle): void {
+  node.fills = [{ type: 'SOLID', color: style.fillColor, opacity: style.fillOpacity }];
+
+  if (style.strokeWeight && style.strokeColor) {
+    node.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: 1 }];
+    node.strokeWeight = style.strokeWeight;
+    node.strokeAlign = style.strokeAlign || 'CENTER';
+    if (style.strokeJoin) node.strokeJoin = style.strokeJoin;
+    if (style.strokeCap) node.strokeCap = style.strokeCap;
+    if (style.dashPattern) node.dashPattern = style.dashPattern;
+  }
+}
+
+async function applyTrueRedaction(
+  textNode: TextNode,
+  redactionShapes: SceneNode[],
+  preset: RedactionPreset
+): Promise<void> {
+  const parent = textNode.parent;
+  if (!parent) return;
+
+  // Full text: outline entire text → union with redaction shapes → flatten
+  const outlinedText = figma.flatten([textNode]);
+  const allNodes: SceneNode[] = [outlinedText, ...redactionShapes];
+
+  if (allNodes.length >= 2) {
+    const union = figma.union(allNodes, parent);
+    const flattened = figma.flatten([union]);
+    flattened.name = 'True Redaction';
+    applyStyleToFlattened(flattened, preset.style);
+  } else {
+    const flattened = figma.flatten(allNodes, parent);
+    flattened.name = 'True Redaction';
+    applyStyleToFlattened(flattened, preset.style);
+  }
+}
 
 function updateUI() {
 
@@ -32,7 +83,7 @@ figma.on('selectionchange', updateUI);
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'redact') {
-    const { placement, shapeType, brushStyle, brushAngled, options } = msg;
+    const { placement, shapeType, brushStyle, brushAngled, trueRedaction, options } = msg;
 
     const opts = options || {};
 
@@ -89,21 +140,33 @@ figma.ui.onmessage = async (msg) => {
         let { node, start, end } = selectedTextRange;
 
         // Ensure font is loaded before any operation
-        await figma.loadFontAsync(node.fontName as FontName); 
-        
-        applyRedaction(node, preset, { start, end });
+        await figma.loadFontAsync(node.fontName as FontName);
+
+        // For partial true redaction: replace chars BEFORE measuring bounding boxes
+        const isPartialTrue = trueRedaction && (start > 0 || end < node.characters.length);
+        if (isPartialTrue) {
+          replaceWithFiller(node, start, end);
+        }
+
+        const redactionShapes = applyRedaction(node, preset, { start, end });
+
+        // Full true redaction: outline + union + flatten
+        if (trueRedaction && !isPartialTrue && redactionShapes.length > 0) {
+          await applyTrueRedaction(node, redactionShapes, preset);
+        }
+
         successCount++;
-        figma.notify('Redaction applied to selection');
+        figma.notify(trueRedaction ? 'True redaction applied (destructive)' : 'Redaction applied to selection');
       } catch (error) {
         failureCount++;
         console.error(error);
         figma.notify('Failed to redact selection', { error: true });
       }
-    } 
+    }
     // Case 2: Object Selection
     else if (selection.length > 0) {
       const textNodes = getTextNodes(selection);
-      
+
       for (const textNode of textNodes) {
         try {
            // Ensure font is loaded
@@ -117,18 +180,24 @@ figma.ui.onmessage = async (msg) => {
              }
            }
 
-          applyRedaction(textNode, preset);
+          const redactionShapes = applyRedaction(textNode, preset);
+
+          if (trueRedaction && redactionShapes.length > 0) {
+            await applyTrueRedaction(textNode, redactionShapes, preset);
+          }
+
           successCount++;
         } catch (error) {
           failureCount++;
           errors.push(`Failed to redact ${textNode.name}: ${error}`);
         }
       }
-      
-       if (failureCount > 0) {
-        figma.notify(`Redacted ${successCount} nodes. ${failureCount} failed.`);
+
+      const label = trueRedaction ? 'True-redacted' : 'Redacted';
+      if (failureCount > 0) {
+        figma.notify(`${label} ${successCount} nodes. ${failureCount} failed.`);
       } else {
-        figma.notify(`Redacted ${successCount} nodes.`);
+        figma.notify(`${label} ${successCount} nodes.`);
       }
     } else {
       figma.notify('Select text to redact');

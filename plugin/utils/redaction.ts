@@ -59,13 +59,11 @@ export function applyRedaction(
   textNode: TextNode,
   preset: RedactionPreset,
   textRange?: { start: number; end: number }
-): void {
-  const { placement, shapeType, style } = preset;
-
+): SceneNode[] {
   const start = textRange ? textRange.start : 0;
   const end = textRange ? textRange.end : textNode.characters.length;
 
-  applyPartialRedaction(textNode, preset, start, end);
+  return applyPartialRedaction(textNode, preset, start, end);
 }
 
 function applyPartialRedaction(
@@ -73,19 +71,19 @@ function applyPartialRedaction(
   preset: RedactionPreset,
   start: number,
   end: number
-): void {
+): SceneNode[] {
   const { style, placement } = preset;
   const boxes = getTextRangeBoundingBoxes(textNode, start, end);
   
   if (!boxes || boxes.length === 0) {
-    return;
+    return [];
   }
-  
+
   const parent = textNode.parent;
-  if (!parent) return;
+  if (!parent) return [];
 
   const nodeIndex = parent.children.indexOf(textNode);
-  if (nodeIndex === -1) return;
+  if (nodeIndex === -1) return [];
 
   const rects: SceneNode[] = [];
   const { padding } = style;
@@ -184,6 +182,8 @@ function applyPartialRedaction(
       parent.insertChild(nodeIndex + 1, r);
     }
   }
+
+  return rects;
 }
 
 export function getTextRangeBoundingBoxes(

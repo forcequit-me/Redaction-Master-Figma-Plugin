@@ -988,6 +988,13 @@
     </div>
   </div>
 
+  <div class="control-group" style="display: flex; align-items: center; gap: 8px; padding: 0 var(--spacing-md);">
+    <input type="checkbox" id="trueRedactionToggle" style="margin: 0; accent-color: #c44;">
+    <label for="trueRedactionToggle" style="font-size: 11px; font-weight: 500; color: var(--figma-color-text-secondary); cursor: pointer; margin: 0; user-select: none;">
+      True Redaction <span style="color: var(--figma-color-text-tertiary);">(destructive)</span>
+    </label>
+  </div>
+
   <div class="button-group">
     <button id="redactBtn">Redact Selection</button>
     <button id="closeBtn">Close</button>
@@ -2845,6 +2852,7 @@ const strokeJoin = document.getElementById('strokeJoin');
 const strokeCap = document.getElementById('strokeCap');
 const dashPattern = document.getElementById('dashPattern');
 
+const trueRedactionToggle = document.getElementById('trueRedactionToggle');
 const redactBtn = document.getElementById('redactBtn');
 const closeBtn = document.getElementById('closeBtn');
 const info = document.getElementById('info');
@@ -3606,13 +3614,14 @@ redactBtn.onclick = () => {
     dashes: dashPattern.value
   } : undefined;
 
-  parent.postMessage({ 
-    pluginMessage: { 
+  parent.postMessage({
+    pluginMessage: {
       type: 'redact',
       placement: currentPlacement,
       shapeType: currentShapeType,
       brushStyle: currentBrushStyle,
       brushAngled: currentBrushAngled,
+      trueRedaction: trueRedactionToggle.checked,
       options: {
         color: { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255 },
         opacity: opacity,
@@ -3622,7 +3631,7 @@ redactBtn.onclick = () => {
         randomness: isHumanErrorEnabled ? parseInt(randomnessSlider.value) : 0,
         chaos: isHumanErrorEnabled ? parseInt(chaosSlider.value) : 50
       }
-    } 
+    }
   }, '*');
 };
 
