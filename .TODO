@@ -1,5 +1,17 @@
 ### Improve true redaction mode for partial selection by using symbols with same width as replaced letters
    >> Partial_True_Redaction_Handoff.md
+   
+       Manual QA in Figma (no automated tests):
+     1. cd plugin && npm run build
+     2. Load plugin in Figma dev mode
+     3. Test matrix from handoff QA checklist:
+       - Partial true redaction: middle word, first word, last word, multi-line selection
+       - Full-node true redaction still works
+       - Non-true redaction still works
+       - Geometric + organic shapes, stroke options, corner radius
+       - Mixed-font text node (no font-loading error)
+       - Copy/paste from result doesn't reveal redacted text
+       - Surviving text = text nodes, not vectors
 
 
 ### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
