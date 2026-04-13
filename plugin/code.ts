@@ -1,23 +1,22 @@
-import { getTextNodes, applyRedaction } from './utils/redaction';
+import { getTextNodes, applyRedaction, getPartialRedactionLayout } from './utils/redaction';
 import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
 
 figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
 
-function replaceWithFiller(textNode: TextNode, start: number, end: number): void {
-  const original = textNode.characters.substring(start, end);
-  const filler = original.split('').map(c => {
-    if (c === ' ') return ' ';
-    if (c >= 'A' && c <= 'Z') return 'X';
-    return 'x';
-  }).join('');
-  textNode.deleteCharacters(start, end);
-  textNode.insertCharacters(start, filler);
-  textNode.setRangeFills(start, start + filler.length, [{
-    type: 'SOLID',
-    color: { r: 0, g: 0, b: 0 },
-    opacity: 0
-  }]);
+async function loadAllFontsForTextNode(textNode: TextNode): Promise<void> {
+  if (typeof textNode.fontName !== 'symbol') {
+    await figma.loadFontAsync(textNode.fontName);
+    return;
+  }
+  const seen = new Set<string>();
+  const segments = textNode.getStyledTextSegments(['fontName']);
+  for (const segment of segments) {
+    const key = `${segment.fontName.family}__${segment.fontName.style}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    await figma.loadFontAsync(segment.fontName);
+  }
 }
 
 function applyStyleToFlattened(node: VectorNode, style: RedactionStyle): void {
@@ -33,7 +32,7 @@ function applyStyleToFlattened(node: VectorNode, style: RedactionStyle): void {
   }
 }
 
-async function applyTrueRedaction(
+async function applyFullTrueRedaction(
   textNode: TextNode,
   redactionShapes: SceneNode[],
   preset: RedactionPreset
@@ -41,7 +40,6 @@ async function applyTrueRedaction(
   const parent = textNode.parent;
   if (!parent) return;
 
-  // Full text: outline entire text → union with redaction shapes → flatten
   const outlinedText = figma.flatten([textNode]);
   const allNodes: SceneNode[] = [outlinedText, ...redactionShapes];
 
@@ -54,6 +52,82 @@ async function applyTrueRedaction(
     const flattened = figma.flatten(allNodes, parent);
     flattened.name = 'True Redaction';
     applyStyleToFlattened(flattened, preset.style);
+  }
+}
+
+async function applyPartialTrueRedaction(
+  textNode: TextNode,
+  preset: RedactionPreset,
+  start: number,
+  end: number
+): Promise<void> {
+  const parent = textNode.parent;
+  if (!parent) return;
+
+  await loadAllFontsForTextNode(textNode);
+
+  const sourceIndex = parent.children.indexOf(textNode);
+  if (sourceIndex === -1) return;
+
+  const layout = getPartialRedactionLayout(textNode, start, end);
+  const { survivingFragments } = layout;
+
+  const createdTextFragments: TextNode[] = [];
+  const createdShapes: SceneNode[] = [];
+
+  try {
+    // Build surviving text fragment clones
+    for (const fragment of survivingFragments) {
+      if (fragment.start >= fragment.end) continue;
+
+      const clone = textNode.clone();
+
+      // Trim to fragment range (delete end first to preserve indices)
+      if (fragment.end < clone.characters.length) {
+        clone.deleteCharacters(fragment.end, clone.characters.length);
+      }
+      if (fragment.start > 0) {
+        clone.deleteCharacters(0, fragment.start);
+      }
+
+      clone.textAutoResize = 'WIDTH_AND_HEIGHT';
+      clone.x = fragment.x;
+      clone.y = fragment.y;
+
+      createdTextFragments.push(clone);
+    }
+
+    // Create redaction shapes via existing geometry path (auto-inserts into parent)
+    const redactionShapes = applyRedaction(textNode, preset, { start, end });
+    createdShapes.push(...redactionShapes);
+
+    // Insert text fragments into parent
+    let insertIndex = sourceIndex;
+    for (const fragmentNode of createdTextFragments) {
+      parent.insertChild(insertIndex, fragmentNode);
+      insertIndex++;
+    }
+
+    // Remove original text node
+    textNode.remove();
+
+    // Group all created nodes with correct stacking order
+    const groupItems = preset.placement === 'under'
+      ? [...createdShapes, ...createdTextFragments]
+      : [...createdTextFragments, ...createdShapes];
+
+    if (groupItems.length > 1) {
+      const group = figma.group(groupItems, parent);
+      group.name = 'True Redaction';
+    } else if (groupItems.length === 1) {
+      groupItems[0].name = 'True Redaction';
+    }
+  } catch (error) {
+    // Cleanup on failure
+    for (const node of [...createdShapes, ...createdTextFragments]) {
+      if (!node.removed) node.remove();
+    }
+    throw error;
   }
 }
 
@@ -139,20 +213,18 @@ figma.ui.onmessage = async (msg) => {
       try {
         let { node, start, end } = selectedTextRange;
 
-        // Ensure font is loaded before any operation
-        await figma.loadFontAsync(node.fontName as FontName);
+        await loadAllFontsForTextNode(node);
 
-        // For partial true redaction: replace chars BEFORE measuring bounding boxes
         const isPartialTrue = trueRedaction && (start > 0 || end < node.characters.length);
+
         if (isPartialTrue) {
-          replaceWithFiller(node, start, end);
-        }
+          await applyPartialTrueRedaction(node, preset, start, end);
+        } else {
+          const redactionShapes = applyRedaction(node, preset, { start, end });
 
-        const redactionShapes = applyRedaction(node, preset, { start, end });
-
-        // Full true redaction: outline + union + flatten
-        if (trueRedaction && !isPartialTrue && redactionShapes.length > 0) {
-          await applyTrueRedaction(node, redactionShapes, preset);
+          if (trueRedaction && redactionShapes.length > 0) {
+            await applyFullTrueRedaction(node, redactionShapes, preset);
+          }
         }
 
         successCount++;
@@ -169,21 +241,12 @@ figma.ui.onmessage = async (msg) => {
 
       for (const textNode of textNodes) {
         try {
-           // Ensure font is loaded
-           if (typeof textNode.fontName !== 'symbol') {
-             await figma.loadFontAsync(textNode.fontName);
-           } else {
-             // Handle mixed fonts: load all fonts used in the node
-             const segments = textNode.getStyledTextSegments(['fontName']);
-             for (const segment of segments) {
-               await figma.loadFontAsync(segment.fontName);
-             }
-           }
+          await loadAllFontsForTextNode(textNode);
 
           const redactionShapes = applyRedaction(textNode, preset);
 
           if (trueRedaction && redactionShapes.length > 0) {
-            await applyTrueRedaction(textNode, redactionShapes, preset);
+            await applyFullTrueRedaction(textNode, redactionShapes, preset);
           }
 
           successCount++;
