@@ -36,9 +36,7 @@ check all actions in console for any errors
 ================================================================================
 PRIORITY RECOMMENDATION (bang for buck):
 ================================================================================
-   1. Defaults + padding limits       -- Quick win, improves UX immediately
-   2. Console error check             -- Housekeeping, prevents user-facing bugs
-   3. Auto Redaction                  -- High-value feature, moderate effort
-   4. True Redaction                  -- Strong differentiator for the plugin
-   5. Optimize                        -- Do after features stabilize
-   6. Hand-drawn markers              -- High risk, explore as prototype only
+   1. True Redaction                  -- Strong differentiator for the plugin
+   2. Auto Redaction                  -- High-value feature, moderate effort
+   3. Optimize                        -- Do after features stabilize
+   4. Console error check             -- Housekeeping, prevents user-facing bugs
