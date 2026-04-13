@@ -855,7 +855,7 @@
     <label>Shape Settings</label>
 
     <!-- Corner Radius -->
-    <div class="control-group">
+    <div class="control-group" id="cornerRadiusGroup">
       <label class="label-secondary">Corner Radius</label>
       <div class="slider-row figma-custom-row">
         <input type="number" id="cornerRadiusInput" class="compact-input" value="0" min="0" max="100">
@@ -3445,17 +3445,20 @@ function updateBrushPreviews() {
 
 // Shape type toggle
 const shapeToggleBtn = document.getElementById('shapeToggleBtn');
+const cornerRadiusGroup = document.getElementById('cornerRadiusGroup');
 shapeToggleBtn.addEventListener('click', () => {
   if (currentShapeType === 'geometric') {
     currentShapeType = 'organic';
     shapeToggleBtn.textContent = 'Organic';
     shapeToggleBtn.classList.add('is-active');
     brushStyleGroup.style.display = 'block';
+    cornerRadiusGroup.style.display = 'none';
   } else {
     currentShapeType = 'geometric';
     shapeToggleBtn.textContent = 'Digital';
     shapeToggleBtn.classList.remove('is-active');
     brushStyleGroup.style.display = 'none';
+    cornerRadiusGroup.style.display = '';
     closeBrushPanel();
   }
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
