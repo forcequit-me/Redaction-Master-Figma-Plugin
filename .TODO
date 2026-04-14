@@ -1,3 +1,6 @@
+### Thorough Testing
+
+
 ### Tests to run
      1. cd plugin && npm run build
      2. Load plugin in Figma dev mode
@@ -26,10 +29,6 @@
   Reload plugin in Figma, re-scan.
 
 
-### Color Swatches? for color pickers both?
-   >> Maybe black red and yellow or black white and yellow 3-4 color swatch, yellow will be semi transparent for highlighting. Split long horizontal color picker into 3-4 buttons on same row. Do the same for stroke color picker. Stroke color pickers will now be above a full width stroke input/slider row. and stroke color picker will be the same design as primary color picker (Rectangles instead of circles)
-
-
 ### Optimize UI/Final Tweaks
    hover colors
    button styles
@@ -48,6 +47,12 @@
 ### check all actions in console for any errors
    >> Complexity: Low | Confidence: 95% | Vibe Code Time: 30 min - 1 hour
    >> Manual QA pass. Run every action, watch console, fix what breaks.
+
+
+### Thorough Testing
+
+
+### Update README.md and include info from CUSTOM_RULES.md
 
 
 ================================================================================

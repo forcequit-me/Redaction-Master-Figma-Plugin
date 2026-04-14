@@ -300,7 +300,7 @@
         if (style.cornerRadius)
           vector.cornerRadius = style.cornerRadius;
         if (style.strokeWeight && style.strokeColor) {
-          vector.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+          vector.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: style.strokeOpacity !== void 0 ? style.strokeOpacity : 1 }];
           vector.strokeWeight = style.strokeWeight;
           vector.strokeAlign = style.strokeAlign || "CENTER";
           if (style.strokeJoin)
@@ -330,7 +330,7 @@
         if (style.effects)
           rect.effects = style.effects;
         if (style.strokeWeight && style.strokeColor) {
-          rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+          rect.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: style.strokeOpacity !== void 0 ? style.strokeOpacity : 1 }];
           rect.strokeWeight = style.strokeWeight;
           rect.strokeAlign = style.strokeAlign || "CENTER";
           if (style.strokeJoin)
@@ -1384,7 +1384,7 @@
   function applyStyleToFlattened(node, style) {
     node.fills = [{ type: "SOLID", color: style.fillColor, opacity: style.fillOpacity }];
     if (style.strokeWeight && style.strokeColor) {
-      node.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
+      node.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: style.strokeOpacity !== void 0 ? style.strokeOpacity : 1 }];
       node.strokeWeight = style.strokeWeight;
       node.strokeAlign = style.strokeAlign || "CENTER";
       if (style.strokeJoin)
@@ -1559,6 +1559,7 @@
       const g = parseInt(hex.substr(3, 2), 16) / 255;
       const b = parseInt(hex.substr(5, 2), 16) / 255;
       preset.style.strokeColor = { r, g, b };
+      preset.style.strokeOpacity = opts.stroke.opacity !== void 0 ? opts.stroke.opacity : 1;
       preset.style.strokeWeight = opts.stroke.width;
       preset.style.strokeAlign = opts.stroke.align;
       preset.style.strokeJoin = opts.stroke.join;

@@ -26,7 +26,7 @@ function applyStyleToFlattened(node: VectorNode, style: RedactionStyle): void {
   node.fills = [{ type: 'SOLID', color: style.fillColor, opacity: style.fillOpacity }];
 
   if (style.strokeWeight && style.strokeColor) {
-    node.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: 1 }];
+    node.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: style.strokeOpacity !== undefined ? style.strokeOpacity : 1 }];
     node.strokeWeight = style.strokeWeight;
     node.strokeAlign = style.strokeAlign || 'CENTER';
     if (style.strokeJoin) node.strokeJoin = style.strokeJoin;
@@ -257,6 +257,7 @@ function buildPresetFromMsg(msg: any): RedactionPreset {
     const b = parseInt(hex.substr(5, 2), 16) / 255;
 
     preset.style.strokeColor = { r, g, b };
+    preset.style.strokeOpacity = opts.stroke.opacity !== undefined ? opts.stroke.opacity : 1;
     preset.style.strokeWeight = opts.stroke.width;
     preset.style.strokeAlign = opts.stroke.align;
     preset.style.strokeJoin = opts.stroke.join;

@@ -149,7 +149,7 @@ function applyPartialRedaction(
       if (style.cornerRadius) vector.cornerRadius = style.cornerRadius;
 
       if (style.strokeWeight && style.strokeColor) {
-        vector.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: 1 }];
+        vector.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: style.strokeOpacity !== undefined ? style.strokeOpacity : 1 }];
         vector.strokeWeight = style.strokeWeight;
         vector.strokeAlign = style.strokeAlign || 'CENTER';
         if (style.strokeJoin) vector.strokeJoin = style.strokeJoin;
@@ -179,7 +179,7 @@ function applyPartialRedaction(
       if (style.effects) rect.effects = style.effects;
 
       if (style.strokeWeight && style.strokeColor) {
-        rect.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: 1 }];
+        rect.strokes = [{ type: 'SOLID', color: style.strokeColor, opacity: style.strokeOpacity !== undefined ? style.strokeOpacity : 1 }];
         rect.strokeWeight = style.strokeWeight;
         rect.strokeAlign = style.strokeAlign || 'CENTER';
         if (style.strokeJoin) rect.strokeJoin = style.strokeJoin;

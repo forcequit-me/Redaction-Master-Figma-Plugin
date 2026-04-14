@@ -20,6 +20,7 @@ export interface RedactionStyle {
   padding: Padding;
   strokeWeight?: number;
   strokeColor?: RGB;
+  strokeOpacity?: number;
   strokeAlign?: 'INSIDE' | 'OUTSIDE' | 'CENTER';
   strokeJoin?: 'MITER' | 'BEVEL' | 'ROUND';
   strokeCap?: 'NONE' | 'ROUND' | 'SQUARE' | 'ARROW_LINES' | 'ARROW_EQUILATERAL';
