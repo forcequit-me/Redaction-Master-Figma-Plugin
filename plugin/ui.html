@@ -1146,6 +1146,85 @@
       <div id="autoDetectorList" class="auto-detector-list"></div>
     </div>
 
+    <div class="section">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: var(--spacing-sm);">
+        <label style="margin-bottom:0;">Custom Rules</label>
+        <button id="ruleEditorToggle" type="button" style="font-size:10px; padding:2px 6px;">Manage</button>
+      </div>
+      <div id="ruleEditorPanel" style="display:none;">
+        <div id="ruleList" class="auto-detector-list" style="max-height:200px;"></div>
+
+        <div class="control-group" style="margin-top:8px;">
+          <label class="label-secondary">Start from template</label>
+          <select id="ruleTemplateSelect">
+            <option value="">— blank —</option>
+            <option value="phone">Phone number (any format)</option>
+            <option value="projectCode">Project code (PRJ-1234)</option>
+            <option value="employeeId">Employee ID (EMP-12345)</option>
+            <option value="invoiceNumber">Invoice number (INV-2024-001)</option>
+            <option value="zipUS">US ZIP code</option>
+            <option value="passwordField">Password: value (label pattern)</option>
+            <option value="hexSecret">Hex secret (32+ chars)</option>
+            <option value="uuid">UUID</option>
+            <option value="macAddress">MAC address</option>
+            <option value="currencyUSD">Currency ($1,234.56)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="label-secondary">Name</label>
+          <input type="text" id="ruleNameInput" placeholder="e.g. Project Code">
+        </div>
+
+        <div class="control-group">
+          <label class="label-secondary">Match mode</label>
+          <select id="ruleModeSelect">
+            <option value="anyOf">Any of these patterns (one per line)</option>
+            <option value="regex">Single regex</option>
+            <option value="exact">Exact word</option>
+            <option value="contains">Contains text</option>
+            <option value="startsWith">Starts with</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="label-secondary" id="rulePatternLabel">Patterns <span style="color:var(--figma-color-text-tertiary); font-weight:normal;">(one per line)</span></label>
+          <textarea id="rulePatternInput" rows="4" placeholder="\d{3}-\d{3}-\d{4}&#10;\(\d{3}\) \d{3}-\d{4}&#10;\d{3}\.\d{3}\.\d{4}" style="width:100%; font-family:monospace; font-size:11px; padding:4px; background: var(--figma-color-bg-secondary); color: var(--figma-color-text); border: 1px solid var(--figma-color-border); border-radius: var(--radius-sm); resize: vertical;"></textarea>
+        </div>
+
+        <div class="control-group" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px;">
+          <div>
+            <label class="label-secondary">Category</label>
+            <input type="text" id="ruleCategoryInput" placeholder="custom">
+          </div>
+          <div>
+            <label class="label-secondary">Flags</label>
+            <input type="text" id="ruleFlagsInput" placeholder="i">
+          </div>
+          <div>
+            <label class="label-secondary">Confidence</label>
+            <input type="number" id="ruleConfidenceInput" step="0.05" min="0" max="1" value="0.9">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="label-secondary">Test against sample text</label>
+          <input type="text" id="ruleTestInput" placeholder="Paste sample — matches highlight live">
+          <div id="ruleTestOutput" style="font-size:10px; color: var(--figma-color-text-secondary); padding: 4px 2px; min-height: 16px;"></div>
+        </div>
+
+        <div class="control-group" style="display:flex; gap:6px;">
+          <button id="ruleAddBtn" type="button" style="flex:1;">Add rule</button>
+          <button id="ruleExportBtn" type="button" title="Copy rules JSON">Export</button>
+          <button id="ruleImportBtn" type="button" title="Paste rules JSON">Import</button>
+        </div>
+
+        <div style="font-size:10px; color:var(--figma-color-text-tertiary); padding: 6px 2px;">
+          See <code>CUSTOM_RULES.md</code> in plugin folder for beginner guide.
+        </div>
+      </div>
+    </div>
+
     <div class="section" id="autoResultsSection" style="display:none;">
       <label>Review Matches</label>
       <div id="autoResultsSummary" class="auto-summary"></div>
@@ -4027,6 +4106,291 @@ autoApplyBtn.addEventListener('click', () => {
   autoInfo.textContent = 'Applying…';
 });
 
+// Rule editor
+let userRulePack = { id: 'user-default', name: 'User rules', rules: [] };
+
+const ruleEditorToggle = document.getElementById('ruleEditorToggle');
+const ruleEditorPanel = document.getElementById('ruleEditorPanel');
+const ruleList = document.getElementById('ruleList');
+const ruleNameInput = document.getElementById('ruleNameInput');
+const ruleModeSelect = document.getElementById('ruleModeSelect');
+const ruleCategoryInput = document.getElementById('ruleCategoryInput');
+const rulePatternInput = document.getElementById('rulePatternInput');
+const ruleFlagsInput = document.getElementById('ruleFlagsInput');
+const ruleConfidenceInput = document.getElementById('ruleConfidenceInput');
+const ruleTestInput = document.getElementById('ruleTestInput');
+const ruleTestOutput = document.getElementById('ruleTestOutput');
+const ruleAddBtn = document.getElementById('ruleAddBtn');
+const ruleExportBtn = document.getElementById('ruleExportBtn');
+const ruleImportBtn = document.getElementById('ruleImportBtn');
+
+ruleEditorToggle.addEventListener('click', () => {
+  const open = ruleEditorPanel.style.display === 'none';
+  ruleEditorPanel.style.display = open ? 'block' : 'none';
+  ruleEditorToggle.textContent = open ? 'Close' : 'Manage';
+});
+
+function renderRuleList() {
+  ruleList.innerHTML = '';
+  if (userRulePack.rules.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.padding = '6px';
+    empty.style.fontSize = '10px';
+    empty.style.color = 'var(--figma-color-text-tertiary)';
+    empty.textContent = 'No custom rules yet.';
+    ruleList.appendChild(empty);
+    return;
+  }
+  userRulePack.rules.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'auto-detector-row';
+    row.innerHTML =
+      '<input type="checkbox" data-rule-idx="' + i + '"' + (r.enabled ? ' checked' : '') + '>' +
+      '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(r.name) +
+      ' <span style="color:var(--figma-color-text-tertiary); font-family:monospace; font-size:10px;">' + escapeHtml(r.mode + ': ' + r.pattern) + '</span></span>' +
+      '<button data-rule-del="' + i + '" type="button" style="margin-left:auto; padding:1px 6px; font-size:10px;">✕</button>';
+    const cb = row.querySelector('input[type="checkbox"]');
+    cb.addEventListener('change', () => { r.enabled = cb.checked; persistRules(); });
+    const del = row.querySelector('button[data-rule-del]');
+    del.addEventListener('click', () => {
+      userRulePack.rules.splice(i, 1);
+      persistRules();
+      renderRuleList();
+    });
+    ruleList.appendChild(row);
+  });
+}
+
+function persistRules() {
+  parent.postMessage({ pluginMessage: { type: 'rule-packs-set', packs: [userRulePack] } }, '*');
+}
+
+ruleAddBtn.addEventListener('click', () => {
+  const name = ruleNameInput.value.trim();
+  const pattern = rulePatternInput.value;
+  if (!name || !pattern) { ruleTestOutput.textContent = 'Name + pattern required.'; return; }
+  const rule = {
+    id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 1e6),
+    name,
+    mode: ruleModeSelect.value,
+    pattern,
+    flags: ruleFlagsInput.value || '',
+    category: ruleCategoryInput.value.trim() || 'custom',
+    confidence: Math.max(0, Math.min(1, parseFloat(ruleConfidenceInput.value) || 0.9)),
+    enabled: true,
+  };
+  userRulePack.rules.push(rule);
+  persistRules();
+  renderRuleList();
+  ruleNameInput.value = '';
+  rulePatternInput.value = '';
+  ruleFlagsInput.value = '';
+  ruleCategoryInput.value = '';
+  ruleTestOutput.textContent = 'Added.';
+});
+
+function compileRuleForTest(mode, pattern, flags) {
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const fl = (flags && flags.indexOf('g') !== -1) ? flags : ((flags || '') + 'g');
+  try {
+    if (mode === 'regex') return new RegExp(pattern, fl);
+    if (mode === 'exact') return new RegExp('\\b' + esc(pattern) + '\\b', fl);
+    if (mode === 'contains') return new RegExp(esc(pattern), fl);
+    if (mode === 'startsWith') return new RegExp('\\b' + esc(pattern), fl);
+    if (mode === 'anyOf') {
+      const parts = pattern.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0).map(s => '(?:' + s + ')');
+      if (parts.length === 0) return null;
+      return new RegExp(parts.join('|'), fl);
+    }
+  } catch (e) { return null; }
+  return null;
+}
+
+function runLiveTest() {
+  const re = compileRuleForTest(ruleModeSelect.value, rulePatternInput.value, ruleFlagsInput.value);
+  if (!re) { ruleTestOutput.innerHTML = '<span style="color:var(--figma-color-danger);">Invalid pattern.</span>'; return; }
+  const sample = ruleTestInput.value;
+  if (!sample) { ruleTestOutput.textContent = ''; return; }
+  const hits = [];
+  let m, guard = 0;
+  while ((m = re.exec(sample)) !== null && guard++ < 100) {
+    if (m[0].length === 0) { re.lastIndex++; continue; }
+    hits.push(m[0]);
+  }
+  if (hits.length === 0) {
+    ruleTestOutput.innerHTML = '<span style="color:var(--figma-color-text-tertiary);">No matches.</span>';
+  } else {
+    ruleTestOutput.innerHTML = '<strong>' + hits.length + ' match(es):</strong> ' +
+      hits.slice(0, 8).map(h => '<span style="background:var(--figma-color-primary); color:var(--figma-color-text-onbrand); padding:0 3px; border-radius:2px; margin:0 2px;">' + escapeHtml(h) + '</span>').join('');
+  }
+}
+
+const RULE_TEMPLATES = {
+  phone: {
+    name: 'Phone number',
+    mode: 'anyOf',
+    category: 'contact',
+    confidence: 0.8,
+    pattern: [
+      '\\+?1?[\\s.-]?\\(\\d{3}\\)[\\s.-]?\\d{3}[\\s.-]?\\d{4}',
+      '\\+?1?[\\s.-]?\\d{3}[\\s.-]\\d{3}[\\s.-]\\d{4}',
+      '\\b\\d{3}\\.\\d{3}\\.\\d{4}\\b',
+      '\\b\\d{3}\\s\\d{3}\\s\\d{4}\\b',
+      '\\b\\d{3}-\\d{4}\\b'
+    ].join('\n'),
+    test: 'Call (415) 555-2671 or 415-555-2671 or 415.555.2671 or 415 555 2671'
+  },
+  projectCode: {
+    name: 'Project code',
+    mode: 'regex',
+    category: 'custom',
+    confidence: 0.9,
+    pattern: '\\bPRJ-\\d+\\b',
+    test: 'Internal ref: PRJ-2048 and PRJ-77.'
+  },
+  employeeId: {
+    name: 'Employee ID',
+    mode: 'regex',
+    category: 'gov-id',
+    confidence: 0.9,
+    pattern: '\\bEMP-\\d{4,6}\\b',
+    test: 'Contact EMP-12345 for access.'
+  },
+  invoiceNumber: {
+    name: 'Invoice number',
+    mode: 'anyOf',
+    category: 'financial',
+    confidence: 0.85,
+    pattern: [
+      '\\bINV-\\d{4}-\\d{3,6}\\b',
+      '\\bInvoice\\s*#?\\s*\\d{4,}\\b'
+    ].join('\n'),
+    test: 'See INV-2024-001 or Invoice #10293.'
+  },
+  zipUS: {
+    name: 'US ZIP',
+    mode: 'regex',
+    category: 'personal',
+    confidence: 0.6,
+    pattern: '\\b\\d{5}(?:-\\d{4})?\\b',
+    test: 'Address is 94103 or 94103-1234.'
+  },
+  passwordField: {
+    name: 'Password field',
+    mode: 'regex',
+    category: 'secret',
+    confidence: 0.85,
+    pattern: 'password\\s*[:=]\\s*\\S+',
+    flags: 'i',
+    test: 'password: Password123! and Password=hunter2'
+  },
+  hexSecret: {
+    name: 'Hex secret',
+    mode: 'regex',
+    category: 'secret',
+    confidence: 0.75,
+    pattern: '\\b[a-f0-9]{32,}\\b',
+    flags: 'i',
+    test: 'key 7f3a9c2d1e4b8a6f7f3a9c2d1e4b8a6f is sensitive.'
+  },
+  uuid: {
+    name: 'UUID',
+    mode: 'regex',
+    category: 'network',
+    confidence: 0.95,
+    pattern: '\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b',
+    flags: 'i',
+    test: 'id=550e8400-e29b-41d4-a716-446655440000'
+  },
+  macAddress: {
+    name: 'MAC address',
+    mode: 'regex',
+    category: 'network',
+    confidence: 0.9,
+    pattern: '\\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\\b',
+    test: 'NIC: 00:1A:2B:3C:4D:5E'
+  },
+  currencyUSD: {
+    name: 'Currency (USD)',
+    mode: 'regex',
+    category: 'financial',
+    confidence: 0.7,
+    pattern: '\\$\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?',
+    test: 'Paid $1,234.56 today and $99.'
+  }
+};
+
+const ruleTemplateSelect = document.getElementById('ruleTemplateSelect');
+const rulePatternLabel = document.getElementById('rulePatternLabel');
+
+ruleTemplateSelect.addEventListener('change', () => {
+  const key = ruleTemplateSelect.value;
+  if (!key) return;
+  const t = RULE_TEMPLATES[key];
+  if (!t) return;
+  ruleNameInput.value = t.name;
+  ruleModeSelect.value = t.mode;
+  rulePatternInput.value = t.pattern;
+  ruleCategoryInput.value = t.category;
+  ruleFlagsInput.value = t.flags || '';
+  ruleConfidenceInput.value = t.confidence;
+  ruleTestInput.value = t.test || '';
+  updatePatternLabel();
+  runLiveTest();
+});
+
+function updatePatternLabel() {
+  const mode = ruleModeSelect.value;
+  if (mode === 'anyOf') {
+    rulePatternLabel.innerHTML = 'Patterns <span style="color:var(--figma-color-text-tertiary); font-weight:normal;">(one per line — any match counts)</span>';
+    rulePatternInput.rows = 5;
+  } else if (mode === 'regex') {
+    rulePatternLabel.innerHTML = 'Regex pattern';
+    rulePatternInput.rows = 2;
+  } else {
+    rulePatternLabel.innerHTML = 'Text to match';
+    rulePatternInput.rows = 1;
+  }
+}
+
+ruleModeSelect.addEventListener('change', () => { updatePatternLabel(); runLiveTest(); });
+rulePatternInput.addEventListener('input', runLiveTest);
+ruleFlagsInput.addEventListener('input', runLiveTest);
+ruleTestInput.addEventListener('input', runLiveTest);
+updatePatternLabel();
+
+ruleExportBtn.addEventListener('click', () => {
+  const json = JSON.stringify(userRulePack, null, 2);
+  const ta = document.createElement('textarea');
+  ta.value = json;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); ruleTestOutput.textContent = 'Copied JSON to clipboard.'; }
+  catch (e) { ruleTestOutput.textContent = 'Copy failed. JSON logged to console.'; console.log(json); }
+  document.body.removeChild(ta);
+});
+
+ruleImportBtn.addEventListener('click', () => {
+  const input = window.prompt('Paste rule-pack JSON:');
+  if (!input) return;
+  try {
+    const parsed = JSON.parse(input);
+    if (parsed && Array.isArray(parsed.rules)) {
+      userRulePack = { id: parsed.id || 'user-default', name: parsed.name || 'User rules', rules: parsed.rules };
+    } else if (Array.isArray(parsed)) {
+      userRulePack.rules = parsed;
+    } else {
+      ruleTestOutput.textContent = 'Invalid JSON shape.'; return;
+    }
+    persistRules();
+    renderRuleList();
+    ruleTestOutput.textContent = 'Imported ' + userRulePack.rules.length + ' rule(s).';
+  } catch (e) { ruleTestOutput.textContent = 'Parse error: ' + e.message; }
+});
+
+// Load rules on startup
+parent.postMessage({ pluginMessage: { type: 'rule-packs-get' } }, '*');
+
 window.onmessage = event => {
   const msg = event.data.pluginMessage;
   if (!msg) return;
@@ -4034,6 +4398,13 @@ window.onmessage = event => {
   if (msg.type === 'update-info') {
     info.textContent = msg.text;
     redactBtn.disabled = !msg.canRedact;
+  }
+
+  if (msg.type === 'rule-packs') {
+    const packs = msg.packs || [];
+    if (packs.length > 0) userRulePack = packs[0];
+    else userRulePack = { id: 'user-default', name: 'User rules', rules: [] };
+    renderRuleList();
   }
 
   if (msg.type === 'auto-detectors') {

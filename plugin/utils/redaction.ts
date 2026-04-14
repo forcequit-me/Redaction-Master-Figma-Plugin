@@ -732,6 +732,148 @@ export function getPartialRedactionLayout(
   return { redactionBoxes, survivingFragments };
 }
 
+export function getMultiPartialRedactionLayout(
+  textNode: TextNode,
+  ranges: Array<{ start: number; end: number }>
+): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[] } {
+  const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[] };
+  const fullText = textNode.characters;
+  if (!fullText || fullText.length === 0) return empty;
+  if (!textNode.parent) return empty;
+
+  const sorted = ranges
+    .filter((r) => r.start < r.end)
+    .map((r) => ({ start: Math.max(0, r.start), end: Math.min(fullText.length, r.end) }))
+    .sort((a, b) => a.start - b.start);
+
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const r of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+    else merged.push({ start: r.start, end: r.end });
+  }
+  if (merged.length === 0) return empty;
+
+  const lineStarts = getLineStarts(textNode);
+  const { bounds: lineYBounds, verticalShift } = getLineYBounds(textNode, lineStarts);
+  const halign = textNode.textAlignHorizontal;
+
+  const redactionBoxes: BoundingBox[] = [];
+  const survivingFragments: TextFragment[] = [];
+
+  for (let l = 0; l < lineStarts.length - 1; l++) {
+    const lineStart = lineStarts[l];
+    const lineEnd = lineStarts[l + 1];
+    if (lineStart >= lineEnd) continue;
+    if (l >= lineYBounds.length) continue;
+
+    const bounds = lineYBounds[l];
+    const isLastLineOfParagraph = (l === lineStarts.length - 2) || (fullText[lineEnd - 1] === '\n');
+    const lineWidth = measureCleanRangeWidth(textNode, lineStart, lineEnd);
+
+    let halignShift = 0;
+    if (halign === 'CENTER') halignShift = (textNode.width - lineWidth) / 2;
+    else if (halign === 'RIGHT') halignShift = textNode.width - lineWidth;
+
+    const lineRanges = merged
+      .map((r) => ({ start: Math.max(r.start, lineStart), end: Math.min(r.end, lineEnd) }))
+      .filter((r) => r.start < r.end);
+
+    let effectiveLineWidth = lineWidth;
+    let effectiveHalignShift = halignShift;
+    let spaceSlack = 0;
+    if (halign === 'JUSTIFIED' && !isLastLineOfParagraph && lineRanges.length > 0) {
+      const slack = textNode.width - lineWidth;
+      if (slack > 0) {
+        const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, '');
+        const spacesTotal = (fullLineText.match(/[ \u00A0]/g) || []).length;
+        if (spacesTotal > 0) {
+          spaceSlack = slack / spacesTotal;
+          effectiveLineWidth = textNode.width;
+          effectiveHalignShift = 0;
+        }
+      }
+    }
+
+    const xAt = (pos: number): number => {
+      if (pos <= lineStart) return 0;
+      if (pos >= lineEnd) return effectiveLineWidth;
+      const postWidth = measureCleanRangeWidth(textNode, pos, lineEnd);
+      let x = Math.max(0, lineWidth - postWidth);
+      if (spaceSlack > 0) {
+        const preText = fullText.substring(lineStart, pos);
+        const spacesPre = (preText.match(/[ \u00A0]/g) || []).length;
+        x += spacesPre * spaceSlack;
+      }
+      return x;
+    };
+
+    const y = textNode.y + verticalShift + bounds.yTop;
+    const baseX = textNode.x + effectiveHalignShift;
+
+    if (lineRanges.length === 0) {
+      survivingFragments.push({
+        start: lineStart,
+        end: lineEnd,
+        x: textNode.x + halignShift,
+        y,
+        width: lineWidth,
+        height: bounds.lh,
+      });
+      continue;
+    }
+
+    let cursor = lineStart;
+    for (const r of lineRanges) {
+      if (r.start > cursor) {
+        const x1 = xAt(cursor);
+        const x2 = xAt(r.start);
+        const w = x2 - x1;
+        if (w > 0) {
+          survivingFragments.push({
+            start: cursor,
+            end: r.start,
+            x: baseX + x1,
+            y,
+            width: w,
+            height: bounds.lh,
+          });
+        }
+      }
+      const rx1 = xAt(r.start);
+      const rx2 = xAt(r.end);
+      const rw = rx2 - rx1;
+      if (rw > 0) {
+        redactionBoxes.push({
+          x: baseX + rx1,
+          y,
+          width: rw,
+          height: bounds.lh,
+          lineHeight: bounds.lh,
+        });
+      }
+      cursor = r.end;
+    }
+    if (cursor < lineEnd) {
+      const x1 = xAt(cursor);
+      const x2 = xAt(lineEnd);
+      const w = x2 - x1;
+      if (w > 0) {
+        survivingFragments.push({
+          start: cursor,
+          end: lineEnd,
+          x: baseX + x1,
+          y,
+          width: w,
+          height: bounds.lh,
+        });
+      }
+    }
+  }
+
+  return { redactionBoxes, survivingFragments };
+}
+
 export function getTextNodes(selection: readonly SceneNode[]): TextNode[] {
   const textNodes: TextNode[] = [];
   function traverse(node: SceneNode) {

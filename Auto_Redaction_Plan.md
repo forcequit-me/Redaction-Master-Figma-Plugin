@@ -1,6 +1,6 @@
 # Auto Redaction — Implementation Plan
 
-Plan derived from `Auto Redaction Research.md`. Target: Figma plugin scans selected/page text nodes, detects PII/secrets, applies existing redaction pipeline.
+Plan derived from `Auto Redaction Research.md`. Target: Figma plugin scans selected/page text nodes, detects PII/secrets, applies existing redaction pipeline (Probably needs to use partial redaction mode and should work for both true redaction and normal).
 
 ## Scope
 
@@ -87,42 +87,19 @@ Persist via `figma.clientStorage` (per-user) + optional `root.setPluginData('aut
 
 ## UI Changes (`ui.template.html`)
 
-New "Auto" tab next to existing manual controls. Two-step flow: **Scan → Review → Apply**.
+New "Auto" tab next to existing manual controls:
 
-### Step 1: Scan config
 - Scope selector: Selection / Page / All Pages.
 - Preset selector: Strict / Balanced / Custom.
-- Category checkboxes (built-ins + enabled user packs).
-- "Scan" button → sends `auto-scan`.
-
-### Step 2: Review panel (mandatory gate before apply)
-Shown after scan. No redaction applied yet — purely preview.
-
-- Header: total match count, grouped by category (e.g. "3 emails, 2 SSNs, 1 API key").
-- "Select all" / "Deselect all" / "Select high-confidence only" buttons.
-- Filter: category dropdown + confidence slider + search box.
-- Toggle: "Show low-confidence matches" (default off).
-- Match list, grouped by node (collapsible):
-  - Per-match row: checkbox, category badge, confidence %, snippet with matched span highlighted (`...name: █████@domain.com ...`).
-  - Hover/click row → Figma `figma.viewport.scrollAndZoomIntoView([node])` + temporary selection highlight so user sees match in canvas.
-  - Right-click row: "Ignore this match", "Add to allowlist", "Never flag this text" (persist per-file).
-- Live redaction preview: on row hover, overlay a faint preview shape on canvas at the match's geometry (reuse `getPartialRedactionLayout` bounds). Non-destructive — removed on unhover.
-- Count footer: "N of M matches selected".
-- Buttons: "Back to config", "Apply N redactions", "Cancel".
-
-### Step 3: Apply
-Confirmation toast → runs apply flow on approved matches only. Undo in single history step (wrap in `figma.commitUndo()` boundaries).
-
-### Rule pack editor (separate modal)
-List / add / edit / delete / import / export / test-against-sample-text.
+- Category checkboxes (built-ins).
+- "Scan" button → shows list grouped by node with per-match checkbox, category label, snippet preview.
+- "Redact Selected" button → sends `auto-apply` with chosen matches + existing preset/style from manual tab.
+- Rule pack editor modal: list/add/edit/delete/import/export.
 
 ## Messages (code.ts ↔ ui)
 
 - `auto-scan` { scope, enabledDetectors, userPackIds } → `auto-scan-result` { matches[] }.
-- `auto-focus-match` { nodeId, start, end } → scrolls viewport + highlights (review hover).
-- `auto-preview-match` { nodeId, start, end } / `auto-preview-clear` → non-destructive canvas overlay.
-- `auto-apply` { approvedMatches, preset }.
-- `auto-ignore` { nodeId, text } → add to per-file ignore list.
+- `auto-apply` { matches, preset (same shape as current msg.redact) }.
 - `rule-packs-get/set/import/export`.
 
 ## Apply Flow

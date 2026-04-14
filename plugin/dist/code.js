@@ -865,6 +865,136 @@
     }
     return { redactionBoxes, survivingFragments };
   }
+  function getMultiPartialRedactionLayout(textNode, ranges) {
+    const empty = { redactionBoxes: [], survivingFragments: [] };
+    const fullText = textNode.characters;
+    if (!fullText || fullText.length === 0)
+      return empty;
+    if (!textNode.parent)
+      return empty;
+    const sorted = ranges.filter((r) => r.start < r.end).map((r) => ({ start: Math.max(0, r.start), end: Math.min(fullText.length, r.end) })).sort((a, b) => a.start - b.start);
+    const merged = [];
+    for (const r of sorted) {
+      const last = merged[merged.length - 1];
+      if (last && r.start <= last.end)
+        last.end = Math.max(last.end, r.end);
+      else
+        merged.push({ start: r.start, end: r.end });
+    }
+    if (merged.length === 0)
+      return empty;
+    const lineStarts = getLineStarts(textNode);
+    const { bounds: lineYBounds, verticalShift } = getLineYBounds(textNode, lineStarts);
+    const halign = textNode.textAlignHorizontal;
+    const redactionBoxes = [];
+    const survivingFragments = [];
+    for (let l = 0; l < lineStarts.length - 1; l++) {
+      const lineStart = lineStarts[l];
+      const lineEnd = lineStarts[l + 1];
+      if (lineStart >= lineEnd)
+        continue;
+      if (l >= lineYBounds.length)
+        continue;
+      const bounds = lineYBounds[l];
+      const isLastLineOfParagraph = l === lineStarts.length - 2 || fullText[lineEnd - 1] === "\n";
+      const lineWidth = measureCleanRangeWidth(textNode, lineStart, lineEnd);
+      let halignShift = 0;
+      if (halign === "CENTER")
+        halignShift = (textNode.width - lineWidth) / 2;
+      else if (halign === "RIGHT")
+        halignShift = textNode.width - lineWidth;
+      const lineRanges = merged.map((r) => ({ start: Math.max(r.start, lineStart), end: Math.min(r.end, lineEnd) })).filter((r) => r.start < r.end);
+      let effectiveLineWidth = lineWidth;
+      let effectiveHalignShift = halignShift;
+      let spaceSlack = 0;
+      if (halign === "JUSTIFIED" && !isLastLineOfParagraph && lineRanges.length > 0) {
+        const slack = textNode.width - lineWidth;
+        if (slack > 0) {
+          const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, "");
+          const spacesTotal = (fullLineText.match(/[ \u00A0]/g) || []).length;
+          if (spacesTotal > 0) {
+            spaceSlack = slack / spacesTotal;
+            effectiveLineWidth = textNode.width;
+            effectiveHalignShift = 0;
+          }
+        }
+      }
+      const xAt = (pos) => {
+        if (pos <= lineStart)
+          return 0;
+        if (pos >= lineEnd)
+          return effectiveLineWidth;
+        const postWidth = measureCleanRangeWidth(textNode, pos, lineEnd);
+        let x = Math.max(0, lineWidth - postWidth);
+        if (spaceSlack > 0) {
+          const preText = fullText.substring(lineStart, pos);
+          const spacesPre = (preText.match(/[ \u00A0]/g) || []).length;
+          x += spacesPre * spaceSlack;
+        }
+        return x;
+      };
+      const y = textNode.y + verticalShift + bounds.yTop;
+      const baseX = textNode.x + effectiveHalignShift;
+      if (lineRanges.length === 0) {
+        survivingFragments.push({
+          start: lineStart,
+          end: lineEnd,
+          x: textNode.x + halignShift,
+          y,
+          width: lineWidth,
+          height: bounds.lh
+        });
+        continue;
+      }
+      let cursor = lineStart;
+      for (const r of lineRanges) {
+        if (r.start > cursor) {
+          const x1 = xAt(cursor);
+          const x2 = xAt(r.start);
+          const w = x2 - x1;
+          if (w > 0) {
+            survivingFragments.push({
+              start: cursor,
+              end: r.start,
+              x: baseX + x1,
+              y,
+              width: w,
+              height: bounds.lh
+            });
+          }
+        }
+        const rx1 = xAt(r.start);
+        const rx2 = xAt(r.end);
+        const rw = rx2 - rx1;
+        if (rw > 0) {
+          redactionBoxes.push({
+            x: baseX + rx1,
+            y,
+            width: rw,
+            height: bounds.lh,
+            lineHeight: bounds.lh
+          });
+        }
+        cursor = r.end;
+      }
+      if (cursor < lineEnd) {
+        const x1 = xAt(cursor);
+        const x2 = xAt(lineEnd);
+        const w = x2 - x1;
+        if (w > 0) {
+          survivingFragments.push({
+            start: cursor,
+            end: lineEnd,
+            x: baseX + x1,
+            y,
+            width: w,
+            height: bounds.lh
+          });
+        }
+      }
+    }
+    return { redactionBoxes, survivingFragments };
+  }
   function getTextNodes(selection) {
     const textNodes = [];
     function traverse(node) {
@@ -1088,6 +1218,12 @@
         return new RegExp(escapeRegex(rule.pattern), flags);
       if (rule.mode === "startsWith")
         return new RegExp("\\b" + escapeRegex(rule.pattern), flags);
+      if (rule.mode === "anyOf") {
+        const parts = rule.pattern.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.length > 0).map((s) => "(?:" + s + ")");
+        if (parts.length === 0)
+          return null;
+        return new RegExp(parts.join("|"), flags);
+      }
     } catch (e) {
       return null;
     }
@@ -1275,6 +1411,59 @@
       const flattened = figma.flatten(allNodes, parent);
       flattened.name = "True Redaction";
       applyStyleToFlattened(flattened, preset.style);
+    }
+  }
+  async function applyMultiPartialTrueRedaction(textNode, preset, ranges) {
+    const parent = textNode.parent;
+    if (!parent)
+      return;
+    await loadAllFontsForTextNode(textNode);
+    const sourceIndex = parent.children.indexOf(textNode);
+    if (sourceIndex === -1)
+      return;
+    const layout = getMultiPartialRedactionLayout(textNode, ranges);
+    const { survivingFragments } = layout;
+    const createdTextFragments = [];
+    const createdShapes = [];
+    try {
+      for (const fragment of survivingFragments) {
+        if (fragment.start >= fragment.end)
+          continue;
+        const clone = textNode.clone();
+        if (fragment.end < clone.characters.length) {
+          clone.deleteCharacters(fragment.end, clone.characters.length);
+        }
+        if (fragment.start > 0) {
+          clone.deleteCharacters(0, fragment.start);
+        }
+        clone.textAutoResize = "WIDTH_AND_HEIGHT";
+        clone.x = fragment.x;
+        clone.y = fragment.y;
+        createdTextFragments.push(clone);
+      }
+      for (const r of ranges) {
+        const shapes = applyRedaction(textNode, preset, { start: r.start, end: r.end });
+        createdShapes.push(...shapes);
+      }
+      let insertIndex = sourceIndex;
+      for (const fragmentNode of createdTextFragments) {
+        parent.insertChild(insertIndex, fragmentNode);
+        insertIndex++;
+      }
+      textNode.remove();
+      const groupItems = preset.placement === "under" ? [...createdShapes, ...createdTextFragments] : [...createdTextFragments, ...createdShapes];
+      if (groupItems.length > 1) {
+        const group = figma.group(groupItems, parent);
+        group.name = "True Redaction";
+      } else if (groupItems.length === 1) {
+        groupItems[0].name = "True Redaction";
+      }
+    } catch (error) {
+      for (const node of [...createdShapes, ...createdTextFragments]) {
+        if (!node.removed)
+          node.remove();
+      }
+      throw error;
     }
   }
   async function applyPartialTrueRedaction(textNode, preset, start, end) {
@@ -1484,38 +1673,40 @@
       }
       let successCount = 0;
       let failureCount = 0;
-      for (const [nodeId, ranges] of byNode) {
-        ranges.sort((a, b) => b.start - a.start);
-        let node = await figma.getNodeByIdAsync(nodeId);
+      for (const [nodeId, rangesRaw] of byNode) {
+        const node = await figma.getNodeByIdAsync(nodeId);
         if (!node || node.type !== "TEXT") {
-          failureCount += ranges.length;
+          failureCount += rangesRaw.length;
           continue;
         }
-        let textNode = node;
-        for (const range of ranges) {
-          try {
-            if (textNode.removed)
-              break;
-            await loadAllFontsForTextNode(textNode);
-            const isFull = range.start === 0 && range.end === textNode.characters.length;
-            const isPartialTrue = trueRedaction && !isFull;
-            if (isPartialTrue) {
-              await applyPartialTrueRedaction(textNode, preset, range.start, range.end);
-              successCount++;
-              break;
-            } else {
-              const shapes = applyRedaction(textNode, preset, { start: range.start, end: range.end });
-              if (trueRedaction && isFull && shapes.length > 0) {
+        const textNode = node;
+        try {
+          await loadAllFontsForTextNode(textNode);
+          const charLen = textNode.characters.length;
+          const ranges = rangesRaw.map((r) => ({ start: Math.max(0, r.start), end: Math.min(charLen, r.end) })).filter((r) => r.start < r.end).sort((a, b) => a.start - b.start);
+          if (ranges.length === 0)
+            continue;
+          const coversAll = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === charLen;
+          if (trueRedaction) {
+            if (coversAll) {
+              const shapes = applyRedaction(textNode, preset, { start: 0, end: charLen });
+              if (shapes.length > 0)
                 await applyFullTrueRedaction(textNode, shapes, preset);
-                successCount++;
-                break;
-              }
+              successCount++;
+            } else {
+              await applyMultiPartialTrueRedaction(textNode, preset, ranges);
+              successCount += ranges.length;
+            }
+          } else {
+            const descRanges = [...ranges].sort((a, b) => b.start - a.start);
+            for (const r of descRanges) {
+              applyRedaction(textNode, preset, { start: r.start, end: r.end });
               successCount++;
             }
-          } catch (e) {
-            failureCount++;
-            console.error(e);
           }
+        } catch (e) {
+          failureCount += rangesRaw.length;
+          console.error(e);
         }
       }
       const label = trueRedaction ? "True-redacted" : "Redacted";

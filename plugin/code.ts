@@ -1,4 +1,4 @@
-import { getTextNodes, applyRedaction, getPartialRedactionLayout } from './utils/redaction';
+import { getTextNodes, applyRedaction, getPartialRedactionLayout, getMultiPartialRedactionLayout } from './utils/redaction';
 import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
 import { BUILTIN_DETECTORS, UserRule, RulePack } from './utils/detectors';
@@ -55,6 +55,77 @@ async function applyFullTrueRedaction(
     const flattened = figma.flatten(allNodes, parent);
     flattened.name = 'True Redaction';
     applyStyleToFlattened(flattened, preset.style);
+  }
+}
+
+async function applyMultiPartialTrueRedaction(
+  textNode: TextNode,
+  preset: RedactionPreset,
+  ranges: Array<{ start: number; end: number }>
+): Promise<void> {
+  const parent = textNode.parent;
+  if (!parent) return;
+
+  await loadAllFontsForTextNode(textNode);
+
+  const sourceIndex = parent.children.indexOf(textNode);
+  if (sourceIndex === -1) return;
+
+  const layout = getMultiPartialRedactionLayout(textNode, ranges);
+  const { survivingFragments } = layout;
+
+  const createdTextFragments: TextNode[] = [];
+  const createdShapes: SceneNode[] = [];
+
+  try {
+    // Surviving text clones
+    for (const fragment of survivingFragments) {
+      if (fragment.start >= fragment.end) continue;
+      const clone = textNode.clone();
+      if (fragment.end < clone.characters.length) {
+        clone.deleteCharacters(fragment.end, clone.characters.length);
+      }
+      if (fragment.start > 0) {
+        clone.deleteCharacters(0, fragment.start);
+      }
+      clone.textAutoResize = 'WIDTH_AND_HEIGHT';
+      clone.x = fragment.x;
+      clone.y = fragment.y;
+      createdTextFragments.push(clone);
+    }
+
+    // Create redaction shapes per range (applyRedaction auto-inserts into parent).
+    for (const r of ranges) {
+      const shapes = applyRedaction(textNode, preset, { start: r.start, end: r.end });
+      createdShapes.push(...shapes);
+    }
+
+    // Insert text fragments into parent
+    let insertIndex = sourceIndex;
+    for (const fragmentNode of createdTextFragments) {
+      parent.insertChild(insertIndex, fragmentNode);
+      insertIndex++;
+    }
+
+    // Remove original
+    textNode.remove();
+
+    // Group
+    const groupItems = preset.placement === 'under'
+      ? [...createdShapes, ...createdTextFragments]
+      : [...createdTextFragments, ...createdShapes];
+
+    if (groupItems.length > 1) {
+      const group = figma.group(groupItems, parent);
+      group.name = 'True Redaction';
+    } else if (groupItems.length === 1) {
+      groupItems[0].name = 'True Redaction';
+    }
+  } catch (error) {
+    for (const node of [...createdShapes, ...createdTextFragments]) {
+      if (!node.removed) node.remove();
+    }
+    throw error;
   }
 }
 
@@ -324,37 +395,45 @@ figma.ui.onmessage = async (msg) => {
     let successCount = 0;
     let failureCount = 0;
 
-    for (const [nodeId, ranges] of byNode) {
-      ranges.sort((a, b) => b.start - a.start);
-      let node = await figma.getNodeByIdAsync(nodeId);
-      if (!node || node.type !== 'TEXT') { failureCount += ranges.length; continue; }
-      let textNode = node as TextNode;
+    for (const [nodeId, rangesRaw] of byNode) {
+      const node = await figma.getNodeByIdAsync(nodeId);
+      if (!node || node.type !== 'TEXT') { failureCount += rangesRaw.length; continue; }
+      const textNode = node as TextNode;
 
-      for (const range of ranges) {
-        try {
-          if (textNode.removed) break;
-          await loadAllFontsForTextNode(textNode);
-          const isFull = range.start === 0 && range.end === textNode.characters.length;
-          const isPartialTrue = trueRedaction && !isFull;
+      try {
+        await loadAllFontsForTextNode(textNode);
+        const charLen = textNode.characters.length;
 
-          if (isPartialTrue) {
-            await applyPartialTrueRedaction(textNode, preset, range.start, range.end);
-            // Node replaced: skip remaining ranges on this node.
+        // Normalize + dedupe + sort ascending
+        const ranges = rangesRaw
+          .map((r) => ({ start: Math.max(0, r.start), end: Math.min(charLen, r.end) }))
+          .filter((r) => r.start < r.end)
+          .sort((a, b) => a.start - b.start);
+        if (ranges.length === 0) continue;
+
+        const coversAll = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === charLen;
+
+        if (trueRedaction) {
+          if (coversAll) {
+            const shapes = applyRedaction(textNode, preset, { start: 0, end: charLen });
+            if (shapes.length > 0) await applyFullTrueRedaction(textNode, shapes, preset);
             successCount++;
-            break;
           } else {
-            const shapes = applyRedaction(textNode, preset, { start: range.start, end: range.end });
-            if (trueRedaction && isFull && shapes.length > 0) {
-              await applyFullTrueRedaction(textNode, shapes, preset);
-              successCount++;
-              break;
-            }
+            // Multi-range partial-true in single pass (avoids node-replacement stale indices).
+            await applyMultiPartialTrueRedaction(textNode, preset, ranges);
+            successCount += ranges.length;
+          }
+        } else {
+          // Non-destructive: apply each range (descending by start to avoid any index shift).
+          const descRanges = [...ranges].sort((a, b) => b.start - a.start);
+          for (const r of descRanges) {
+            applyRedaction(textNode, preset, { start: r.start, end: r.end });
             successCount++;
           }
-        } catch (e) {
-          failureCount++;
-          console.error(e);
         }
+      } catch (e) {
+        failureCount += rangesRaw.length;
+        console.error(e);
       }
     }
 

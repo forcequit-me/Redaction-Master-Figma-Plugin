@@ -15,12 +15,17 @@
 
 ### Organic Redaction needs to extend an extra few pixels on the right side due to the top right of the shape being wider than the bottom right this ensures full coverage.
 
-### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number 
-   >> Complexity: Medium | Confidence: 85%
-   >> Walk all text nodes, run regex patterns, get character bounding boxes for
-   >> matches, auto-place redaction shapes. Custom templates are just regex with
-   >> a UI. Main friction is accurate character-level positioning from
-   >> node.getRangeBounds(), which is likely already in existing redaction logic.
+###
+  1. Auto tab → "Custom Rules" section → Manage button → panel opens
+  2. Fill Name + Pattern + pick Mode (Regex/Exact/Contains/StartsWith) + Category + Confidence                       3. Test button runs pattern vs sample text (sanity check before adding)
+  4. Add rule → persists to clientStorage, appears in list with enable/disable + delete
+  5. Export → JSON copied to clipboard; Import → prompt paste
+
+  For your doc test, add:
+  - Name: Project Code, Mode: Regex, Pattern: PRJ-\d+, Category: custom, Conf: 0.9
+  - Name: Password field, Mode: Regex, Pattern: password[:\s]+\S+, Flags: i, Category: secret, Conf: 0.8
+
+  Reload plugin in Figma, re-scan.
 
 
 ### Color Swatches? for color pickers both?
