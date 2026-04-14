@@ -13,8 +13,6 @@
      5. Partial redaction where selection ends on space → no horizontal drift on post-fragment
 
 
-### Organic Redaction needs to extend an extra few pixels on the right side due to the top right of the shape being wider than the bottom right this ensures full coverage.
-
 ### Auto Redaction
   1. Auto tab → "Custom Rules" section → Manage button → panel opens
   2. Fill Name + Pattern + pick Mode (Regex/Exact/Contains/StartsWith) + Category + Confidence                       3. Test button runs pattern vs sample text (sanity check before adding)
@@ -33,6 +31,12 @@
 
 
 ### Optimize UI/Final Tweaks
+   hover colors
+   button styles
+   layout
+   spacing
+   shapes
+   menus
 
 
 ### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY

@@ -215,6 +215,41 @@
     margin: 2px; /* Offsets the 2px box-shadow so it doesn't clip, total visual height = 28px */
   }
 
+  /* Swatch preset row: main picker on left, presets on right */
+  .swatch-row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    width: 100%;
+  }
+  .swatch-presets {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+.preset-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid var(--figma-color-border);
+    cursor: pointer;
+    flex-shrink: 0;
+    background-clip: padding-box;
+    transition: transform 0.1s ease, border-color 0.1s ease;
+  }
+  .preset-swatch:hover {
+    transform: scale(1.1);
+    border-color: var(--figma-color-primary);
+  }
+  /* Checker bg to reveal alpha */
+  .preset-swatch.has-alpha {
+    background:
+      linear-gradient(var(--preset-fill), var(--preset-fill)),
+      repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  }
+
   /* Color Picker Popover */
   .color-picker-popover {
     position: fixed;
@@ -955,7 +990,10 @@
 
     <!-- Fill Color -->
     <div class="control-group" style="margin-bottom: var(--spacing-md);">
-      <div class="color-swatch" id="fillColorSwatch" style="background-color: #000000; width: 100%;"></div>
+      <div class="swatch-row">
+        <div class="color-swatch" id="fillColorSwatch" style="background-color: #000000;"></div>
+        <div class="swatch-presets" id="fillSwatchPresets" data-target="fill"></div>
+      </div>
     </div>
 
     <!-- Fill Color Picker Popover -->
@@ -1052,10 +1090,13 @@
     </div>
     
     <div id="strokeControls" class="stroke-panel">
-      <!-- Color and Width Row -->
-      <!-- Color and Width Row -->
-      <div class="stroke-row">
+      <!-- Color Row (picker + presets) -->
+      <div class="swatch-row" style="margin-bottom: var(--spacing-sm);">
         <div class="color-swatch" id="strokeColorSwatch" style="background-color: #FFFFFF;"></div>
+        <div class="swatch-presets" id="strokeSwatchPresets" data-target="stroke"></div>
+      </div>
+      <!-- Width Row -->
+      <div class="stroke-row">
         <div class="stroke-input-group figma-custom-row" style="display: flex; gap: var(--spacing-sm); flex: 1; align-items: center;">
            <input type="number" id="strokeWidth" value="1" min="1" max="100" class="compact-input">
            <input type="range" id="strokeWidthSlider" min="1" max="100" value="1" style="flex: 1;">
@@ -3761,6 +3802,61 @@ strokeColorSwatch.addEventListener('click', (e) => {
   e.stopPropagation();
   openPopover(strokeColorPopover, strokeColorSwatch, 'stroke');
 });
+
+// =====================================================
+// COLOR PRESET SWATCHES
+// =====================================================
+const PRESET_COLORS = [
+  { hex: '#000000', alpha: 1,    label: 'Black' },
+  { hex: '#FFFFFF', alpha: 1,    label: 'White' },
+  { hex: '#FF0000', alpha: 1,    label: 'Red' },
+  { hex: '#FFFF00', alpha: 0.85, label: 'Yellow 85%' },
+];
+
+function presetHexToRgba(hex, a) {
+  const r = parseInt(hex.slice(1,3),16),
+        g = parseInt(hex.slice(3,5),16),
+        b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function applyPresetColor(target, hex, alpha) {
+  if (target === 'fill') {
+    if (!fillColorPicker) initFillColorPicker();
+    fillColorPicker.color.hexString = hex;
+    fillColorPicker.color.alpha = alpha;
+  } else {
+    if (!strokeColorPicker) initStrokeColorPicker();
+    strokeColorPicker.color.hexString = hex;
+    strokeColorPicker.color.alpha = alpha;
+  }
+}
+
+function buildPresetSwatches(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const target = container.dataset.target;
+  container.innerHTML = '';
+  PRESET_COLORS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'preset-swatch';
+    el.title = p.label;
+    if (p.alpha < 1) {
+      el.classList.add('has-alpha');
+      el.style.setProperty('--preset-fill', presetHexToRgba(p.hex, p.alpha));
+    } else {
+      el.style.backgroundColor = p.hex;
+    }
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyPresetColor(target, p.hex, p.alpha);
+    });
+    container.appendChild(el);
+  });
+}
+
+buildPresetSwatches('fillSwatchPresets');
+buildPresetSwatches('strokeSwatchPresets');
 
 // Close popovers when clicking outside
 document.addEventListener('click', (e) => {
