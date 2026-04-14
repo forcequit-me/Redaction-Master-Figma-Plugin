@@ -882,6 +882,353 @@
     return textNodes;
   }
 
+  // utils/detectors.ts
+  function luhn(digits) {
+    const s = digits.replace(/\D/g, "");
+    if (s.length < 13 || s.length > 19)
+      return false;
+    let sum = 0;
+    let alt = false;
+    for (let i = s.length - 1; i >= 0; i--) {
+      let n = s.charCodeAt(i) - 48;
+      if (n < 0 || n > 9)
+        return false;
+      if (alt) {
+        n *= 2;
+        if (n > 9)
+          n -= 9;
+      }
+      sum += n;
+      alt = !alt;
+    }
+    return sum % 10 === 0;
+  }
+  function shannonEntropy(s) {
+    if (!s.length)
+      return 0;
+    const freq = {};
+    for (const ch of s)
+      freq[ch] = (freq[ch] || 0) + 1;
+    let h = 0;
+    for (const k in freq) {
+      const p = freq[k] / s.length;
+      h -= p * Math.log2(p);
+    }
+    return h;
+  }
+  function validSSN(s) {
+    const m = s.match(/^(\d{3})-(\d{2})-(\d{4})$/);
+    if (!m)
+      return false;
+    const a = m[1], b = m[2], c = m[3];
+    if (a === "000" || a === "666" || a[0] === "9")
+      return false;
+    if (b === "00" || c === "0000")
+      return false;
+    return true;
+  }
+  function validIPv4(s) {
+    const parts = s.split(".");
+    if (parts.length !== 4)
+      return false;
+    for (const p of parts) {
+      if (!/^\d{1,3}$/.test(p))
+        return false;
+      const n = parseInt(p, 10);
+      if (n < 0 || n > 255)
+        return false;
+      if (p.length > 1 && p[0] === "0")
+        return false;
+    }
+    return true;
+  }
+  function validGenericKey(s) {
+    if (s.length < 32)
+      return false;
+    if (shannonEntropy(s) < 4)
+      return false;
+    if (!/[A-Z]/.test(s) || !/[a-z0-9]/.test(s))
+      return false;
+    return true;
+  }
+  var BUILTIN_DETECTORS = [
+    {
+      id: "email",
+      label: "Email",
+      category: "contact",
+      pattern: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      confidence: 0.95,
+      defaultEnabled: true
+    },
+    {
+      id: "phone-us",
+      label: "Phone (US)",
+      category: "contact",
+      pattern: /(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/g,
+      confidence: 0.75,
+      defaultEnabled: true
+    },
+    {
+      id: "ssn",
+      label: "SSN",
+      category: "gov-id",
+      pattern: /\b\d{3}-\d{2}-\d{4}\b/g,
+      confidence: 0.9,
+      defaultEnabled: true,
+      validate: validSSN
+    },
+    {
+      id: "credit-card",
+      label: "Credit Card",
+      category: "financial",
+      pattern: /\b(?:\d[ -]?){12,18}\d\b/g,
+      confidence: 0.95,
+      defaultEnabled: true,
+      validate: (m) => luhn(m)
+    },
+    {
+      id: "iban",
+      label: "IBAN",
+      category: "financial",
+      pattern: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){10,32}\b/g,
+      confidence: 0.85,
+      defaultEnabled: true
+    },
+    {
+      id: "ipv4",
+      label: "IPv4",
+      category: "network",
+      pattern: /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g,
+      confidence: 0.8,
+      defaultEnabled: false,
+      validate: validIPv4
+    },
+    {
+      id: "url",
+      label: "URL",
+      category: "network",
+      pattern: /https?:\/\/\S+/gi,
+      confidence: 0.9,
+      defaultEnabled: false
+    },
+    {
+      id: "aws-key",
+      label: "AWS Key",
+      category: "secret",
+      pattern: /\bAKIA[0-9A-Z]{16}\b/g,
+      confidence: 0.99,
+      defaultEnabled: true
+    },
+    {
+      id: "api-key-prefixed",
+      label: "API Key (prefixed)",
+      category: "secret",
+      // Common provider prefixes: sk-, pk-, rk-, ghp_, gho_, ghu_, ghr_, ghs_, xoxb-, xoxp-, xoxa-, xoxr-
+      pattern: /\b(?:sk|pk|rk)(?:-[A-Za-z0-9]+)*-[A-Za-z0-9]{12,}\b|\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+      confidence: 0.9,
+      defaultEnabled: true
+    },
+    {
+      id: "bearer-token",
+      label: "Bearer Token",
+      category: "secret",
+      pattern: /bearer\s+[A-Za-z0-9\-._~+/]+=*/gi,
+      confidence: 0.9,
+      defaultEnabled: true
+    },
+    {
+      id: "jwt",
+      label: "JWT",
+      category: "secret",
+      pattern: /\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g,
+      confidence: 0.95,
+      defaultEnabled: true
+    },
+    {
+      id: "api-key-generic",
+      label: "API Key (generic)",
+      category: "secret",
+      pattern: /\b[A-Za-z0-9_\-]{32,}\b/g,
+      confidence: 0.55,
+      defaultEnabled: false,
+      validate: validGenericKey
+    },
+    {
+      id: "date-dob",
+      label: "Date / DOB",
+      category: "personal",
+      pattern: /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,
+      confidence: 0.4,
+      defaultEnabled: false
+    }
+  ];
+  var ALLOW_SUBSTRINGS = [
+    "lorem ipsum",
+    "0000-0000-0000-0000",
+    "0000000000000000"
+  ];
+  function inAllowlist(text) {
+    const lower = text.toLowerCase();
+    for (const a of ALLOW_SUBSTRINGS)
+      if (lower.indexOf(a) !== -1)
+        return true;
+    return false;
+  }
+  function escapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function compileUserRule(rule) {
+    try {
+      const flags = rule.flags && rule.flags.indexOf("g") !== -1 ? rule.flags : (rule.flags || "") + "g";
+      if (rule.mode === "regex")
+        return new RegExp(rule.pattern, flags);
+      if (rule.mode === "exact")
+        return new RegExp("\\b" + escapeRegex(rule.pattern) + "\\b", flags);
+      if (rule.mode === "contains")
+        return new RegExp(escapeRegex(rule.pattern), flags);
+      if (rule.mode === "startsWith")
+        return new RegExp("\\b" + escapeRegex(rule.pattern), flags);
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+  function scanText(text, opts) {
+    const matches = [];
+    for (const det of BUILTIN_DETECTORS) {
+      if (!opts.enabledBuiltinIds.has(det.id))
+        continue;
+      const re = new RegExp(det.pattern.source, det.pattern.flags);
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) {
+          re.lastIndex++;
+          continue;
+        }
+        if (det.validate && !det.validate(m[0]))
+          continue;
+        if (inAllowlist(m[0]))
+          continue;
+        matches.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          text: m[0],
+          category: det.category,
+          confidence: det.confidence,
+          ruleId: det.id,
+          ruleLabel: det.label,
+          source: "builtin"
+        });
+      }
+    }
+    for (const rule of opts.userRules) {
+      if (!rule.enabled)
+        continue;
+      const re = compileUserRule(rule);
+      if (!re)
+        continue;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) {
+          re.lastIndex++;
+          continue;
+        }
+        if (inAllowlist(m[0]))
+          continue;
+        matches.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          text: m[0],
+          category: rule.category || "custom",
+          confidence: rule.confidence,
+          ruleId: rule.id,
+          ruleLabel: rule.name,
+          source: "user"
+        });
+      }
+    }
+    matches.sort((a, b) => a.start - b.start || b.confidence - a.confidence);
+    const merged = [];
+    for (const cur of matches) {
+      const last = merged[merged.length - 1];
+      if (last && cur.start < last.end) {
+        const curWins = cur.confidence > last.confidence || cur.confidence === last.confidence && cur.source === "builtin" && last.source === "user";
+        if (curWins)
+          merged[merged.length - 1] = cur;
+        continue;
+      }
+      merged.push(cur);
+    }
+    return merged;
+  }
+
+  // utils/autoScan.ts
+  function collectTextNodes(roots) {
+    const out = [];
+    const visit = (n) => {
+      if (n.type === "TEXT")
+        out.push(n);
+      else if ("children" in n)
+        for (const c of n.children)
+          visit(c);
+    };
+    for (const r of roots)
+      visit(r);
+    return out;
+  }
+  function runAutoScan(req) {
+    const enabled = new Set(
+      req.enabledBuiltinIds && req.enabledBuiltinIds.length > 0 ? req.enabledBuiltinIds : BUILTIN_DETECTORS.filter((d) => d.defaultEnabled).map((d) => d.id)
+    );
+    const page = figma.currentPage;
+    let textNodes;
+    if (req.scope === "selection" && page.selection.length > 0) {
+      textNodes = collectTextNodes(page.selection);
+    } else {
+      textNodes = collectTextNodes(page.children);
+    }
+    const out = [];
+    let total = 0;
+    for (const n of textNodes) {
+      const chars = n.characters;
+      if (!chars)
+        continue;
+      const matches = scanText(chars, { enabledBuiltinIds: enabled, userRules: req.userRules || [] });
+      if (matches.length === 0)
+        continue;
+      total += matches.length;
+      out.push({
+        nodeId: n.id,
+        nodeName: n.name,
+        pageId: page.id,
+        pageName: page.name,
+        characters: chars,
+        matches
+      });
+    }
+    return { nodes: out, totalMatches: total };
+  }
+
+  // utils/rulePacks.ts
+  var STORAGE_KEY = "autoRedactionPacks.v1";
+  async function loadRulePacks() {
+    try {
+      const raw = await figma.clientStorage.getAsync(STORAGE_KEY);
+      if (!raw)
+        return [];
+      if (typeof raw === "string")
+        return JSON.parse(raw);
+      if (Array.isArray(raw))
+        return raw;
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+  async function saveRulePacks(packs) {
+    await figma.clientStorage.setAsync(STORAGE_KEY, packs);
+  }
+
   // code.ts
   figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
   async function loadAllFontsForTextNode(textNode) {
@@ -1001,41 +1348,46 @@
   }
   figma.on("run", updateUI);
   figma.on("selectionchange", updateUI);
-  figma.ui.onmessage = async (msg) => {
-    if (msg.type === "redact") {
-      const { placement, shapeType, brushStyle, brushAngled, trueRedaction, options } = msg;
-      const opts = options || {};
-      const preset = {
-        placement: placement || "over",
-        shapeType: shapeType || "geometric",
-        brushStyle: brushStyle || "new-wave",
-        brushAngled: brushAngled === true,
-        style: {
-          fillColor: opts.color || { r: 0, g: 0, b: 0 },
-          fillOpacity: opts.opacity !== void 0 ? opts.opacity : 1,
-          cornerRadius: opts.cornerRadius || 0,
-          padding: opts.padding !== void 0 ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding } : { top: 0, right: 0, bottom: 0, left: 0 },
-          randomness: opts.randomness || 0,
-          chaos: opts.chaos || 50
-        }
-      };
-      if (opts.stroke && opts.stroke.enabled) {
-        const hex = options.stroke.color;
-        const r = parseInt(hex.substr(1, 2), 16) / 255;
-        const g = parseInt(hex.substr(3, 2), 16) / 255;
-        const b = parseInt(hex.substr(5, 2), 16) / 255;
-        preset.style.strokeColor = { r, g, b };
-        preset.style.strokeWeight = options.stroke.width;
-        preset.style.strokeAlign = options.stroke.align;
-        preset.style.strokeJoin = options.stroke.join;
-        preset.style.strokeCap = options.stroke.cap;
-        if (options.stroke.dashes) {
-          const dashes = options.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
-          if (dashes.length > 0) {
-            preset.style.dashPattern = dashes;
-          }
+  function buildPresetFromMsg(msg) {
+    const { placement, shapeType, brushStyle, brushAngled, options } = msg;
+    const opts = options || {};
+    const preset = {
+      placement: placement || "over",
+      shapeType: shapeType || "geometric",
+      brushStyle: brushStyle || "new-wave",
+      brushAngled: brushAngled === true,
+      style: {
+        fillColor: opts.color || { r: 0, g: 0, b: 0 },
+        fillOpacity: opts.opacity !== void 0 ? opts.opacity : 1,
+        cornerRadius: opts.cornerRadius || 0,
+        padding: opts.padding !== void 0 ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding } : { top: 0, right: 0, bottom: 0, left: 0 },
+        randomness: opts.randomness || 0,
+        chaos: opts.chaos || 50
+      }
+    };
+    if (opts.stroke && opts.stroke.enabled) {
+      const hex = opts.stroke.color;
+      const r = parseInt(hex.substr(1, 2), 16) / 255;
+      const g = parseInt(hex.substr(3, 2), 16) / 255;
+      const b = parseInt(hex.substr(5, 2), 16) / 255;
+      preset.style.strokeColor = { r, g, b };
+      preset.style.strokeWeight = opts.stroke.width;
+      preset.style.strokeAlign = opts.stroke.align;
+      preset.style.strokeJoin = opts.stroke.join;
+      preset.style.strokeCap = opts.stroke.cap;
+      if (opts.stroke.dashes) {
+        const dashes = opts.stroke.dashes.split(",").map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
+        if (dashes.length > 0) {
+          preset.style.dashPattern = dashes;
         }
       }
+    }
+    return preset;
+  }
+  figma.ui.onmessage = async (msg) => {
+    if (msg.type === "redact") {
+      const { trueRedaction } = msg;
+      const preset = buildPresetFromMsg(msg);
       const selection = figma.currentPage.selection;
       const selectedTextRange = figma.currentPage.selectedTextRange;
       let successCount = 0;
@@ -1085,6 +1437,103 @@
       } else {
         figma.notify("Select text to redact");
       }
+    }
+    if (msg.type === "auto-list-detectors") {
+      figma.ui.postMessage({
+        type: "auto-detectors",
+        builtins: BUILTIN_DETECTORS.map((d) => ({
+          id: d.id,
+          label: d.label,
+          category: d.category,
+          confidence: d.confidence,
+          defaultEnabled: d.defaultEnabled
+        }))
+      });
+    }
+    if (msg.type === "auto-scan") {
+      const userRules = [];
+      const packs = await loadRulePacks();
+      for (const pack of packs) {
+        for (const r of pack.rules)
+          if (r.enabled)
+            userRules.push(r);
+      }
+      const result = runAutoScan({
+        scope: msg.scope || "selection",
+        enabledBuiltinIds: msg.enabledBuiltinIds || [],
+        userRules
+      });
+      figma.ui.postMessage({ type: "auto-scan-result", result });
+    }
+    if (msg.type === "auto-focus-match") {
+      const node = await figma.getNodeByIdAsync(msg.nodeId);
+      if (node && node.type === "TEXT") {
+        figma.currentPage.selection = [node];
+        figma.viewport.scrollAndZoomIntoView([node]);
+      }
+    }
+    if (msg.type === "auto-apply") {
+      const preset = buildPresetFromMsg(msg);
+      const trueRedaction = msg.trueRedaction === true;
+      const approved = msg.approvedMatches || [];
+      const byNode = /* @__PURE__ */ new Map();
+      for (const m of approved) {
+        if (!byNode.has(m.nodeId))
+          byNode.set(m.nodeId, []);
+        byNode.get(m.nodeId).push({ start: m.start, end: m.end });
+      }
+      let successCount = 0;
+      let failureCount = 0;
+      for (const [nodeId, ranges] of byNode) {
+        ranges.sort((a, b) => b.start - a.start);
+        let node = await figma.getNodeByIdAsync(nodeId);
+        if (!node || node.type !== "TEXT") {
+          failureCount += ranges.length;
+          continue;
+        }
+        let textNode = node;
+        for (const range of ranges) {
+          try {
+            if (textNode.removed)
+              break;
+            await loadAllFontsForTextNode(textNode);
+            const isFull = range.start === 0 && range.end === textNode.characters.length;
+            const isPartialTrue = trueRedaction && !isFull;
+            if (isPartialTrue) {
+              await applyPartialTrueRedaction(textNode, preset, range.start, range.end);
+              successCount++;
+              break;
+            } else {
+              const shapes = applyRedaction(textNode, preset, { start: range.start, end: range.end });
+              if (trueRedaction && isFull && shapes.length > 0) {
+                await applyFullTrueRedaction(textNode, shapes, preset);
+                successCount++;
+                break;
+              }
+              successCount++;
+            }
+          } catch (e) {
+            failureCount++;
+            console.error(e);
+          }
+        }
+      }
+      const label = trueRedaction ? "True-redacted" : "Redacted";
+      if (failureCount > 0) {
+        figma.notify(`${label} ${successCount} match(es). ${failureCount} failed.`);
+      } else {
+        figma.notify(`${label} ${successCount} match(es).`);
+      }
+      figma.ui.postMessage({ type: "auto-apply-done", successCount, failureCount });
+    }
+    if (msg.type === "rule-packs-get") {
+      const packs = await loadRulePacks();
+      figma.ui.postMessage({ type: "rule-packs", packs });
+    }
+    if (msg.type === "rule-packs-set") {
+      const packs = msg.packs || [];
+      await saveRulePacks(packs);
+      figma.ui.postMessage({ type: "rule-packs", packs });
     }
     if (msg.type === "close-plugin") {
       figma.closePlugin();

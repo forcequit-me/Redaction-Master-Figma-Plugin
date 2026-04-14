@@ -1,6 +1,9 @@
 import { getTextNodes, applyRedaction, getPartialRedactionLayout } from './utils/redaction';
 import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
+import { BUILTIN_DETECTORS, UserRule, RulePack } from './utils/detectors';
+import { runAutoScan } from './utils/autoScan';
+import { loadRulePacks, saveRulePacks } from './utils/rulePacks';
 
 figma.showUI(__html__, { width: 300, height: 500, themeColors: true });
 
@@ -155,51 +158,55 @@ function updateUI() {
 figma.on('run', updateUI);
 figma.on('selectionchange', updateUI);
 
-figma.ui.onmessage = async (msg) => {
-  if (msg.type === 'redact') {
-    const { placement, shapeType, brushStyle, brushAngled, trueRedaction, options } = msg;
+function buildPresetFromMsg(msg: any): RedactionPreset {
+  const { placement, shapeType, brushStyle, brushAngled, options } = msg;
+  const opts = options || {};
 
-    const opts = options || {};
+  const preset: RedactionPreset = {
+    placement: placement || 'over',
+    shapeType: shapeType || 'geometric',
+    brushStyle: brushStyle || 'new-wave',
+    brushAngled: brushAngled === true,
+    style: {
+      fillColor: opts.color || { r: 0, g: 0, b: 0 },
+      fillOpacity: opts.opacity !== undefined ? opts.opacity : 1,
+      cornerRadius: opts.cornerRadius || 0,
+      padding: opts.padding !== undefined
+        ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding }
+        : { top: 0, right: 0, bottom: 0, left: 0 },
+      randomness: opts.randomness || 0,
+      chaos: opts.chaos || 50,
+    }
+  };
 
-    const preset: RedactionPreset = {
-      placement: placement || 'over',
-      shapeType: shapeType || 'geometric',
-      brushStyle: brushStyle || 'new-wave',
-      brushAngled: brushAngled === true,
-      style: {
-        fillColor: opts.color || { r: 0, g: 0, b: 0 },
-        fillOpacity: opts.opacity !== undefined ? opts.opacity : 1,
-        cornerRadius: opts.cornerRadius || 0,
-        padding: opts.padding !== undefined
-          ? { top: opts.padding, right: opts.padding, bottom: opts.padding, left: opts.padding }
-          : { top: 0, right: 0, bottom: 0, left: 0 },
-        randomness: opts.randomness || 0,
-        chaos: opts.chaos || 50,
-      }
-    };
+  if (opts.stroke && opts.stroke.enabled) {
+    const hex = opts.stroke.color;
+    const r = parseInt(hex.substr(1, 2), 16) / 255;
+    const g = parseInt(hex.substr(3, 2), 16) / 255;
+    const b = parseInt(hex.substr(5, 2), 16) / 255;
 
-    // Apply stroke options
-    if (opts.stroke && opts.stroke.enabled) {
-      const hex = options.stroke.color;
-      const r = parseInt(hex.substr(1, 2), 16) / 255;
-      const g = parseInt(hex.substr(3, 2), 16) / 255;
-      const b = parseInt(hex.substr(5, 2), 16) / 255;
+    preset.style.strokeColor = { r, g, b };
+    preset.style.strokeWeight = opts.stroke.width;
+    preset.style.strokeAlign = opts.stroke.align;
+    preset.style.strokeJoin = opts.stroke.join;
+    preset.style.strokeCap = opts.stroke.cap;
 
-      preset.style.strokeColor = { r, g, b };
-      preset.style.strokeWeight = options.stroke.width;
-      preset.style.strokeAlign = options.stroke.align;
-      preset.style.strokeJoin = options.stroke.join;
-      preset.style.strokeCap = options.stroke.cap;
-
-      if (options.stroke.dashes) {
-        const dashes = options.stroke.dashes.split(',')
-          .map((s: string) => parseFloat(s.trim()))
-          .filter((n: number) => !isNaN(n));
-        if (dashes.length > 0) {
-          preset.style.dashPattern = dashes;
-        }
+    if (opts.stroke.dashes) {
+      const dashes = opts.stroke.dashes.split(',')
+        .map((s: string) => parseFloat(s.trim()))
+        .filter((n: number) => !isNaN(n));
+      if (dashes.length > 0) {
+        preset.style.dashPattern = dashes;
       }
     }
+  }
+  return preset;
+}
+
+figma.ui.onmessage = async (msg) => {
+  if (msg.type === 'redact') {
+    const { trueRedaction } = msg;
+    const preset = buildPresetFromMsg(msg);
 
     const selection = figma.currentPage.selection;
     const selectedTextRange = figma.currentPage.selectedTextRange;
@@ -267,6 +274,110 @@ figma.ui.onmessage = async (msg) => {
     }
   }
   
+  if (msg.type === 'auto-list-detectors') {
+    figma.ui.postMessage({
+      type: 'auto-detectors',
+      builtins: BUILTIN_DETECTORS.map((d) => ({
+        id: d.id,
+        label: d.label,
+        category: d.category,
+        confidence: d.confidence,
+        defaultEnabled: d.defaultEnabled,
+      })),
+    });
+  }
+
+  if (msg.type === 'auto-scan') {
+    const userRules: UserRule[] = [];
+    const packs = await loadRulePacks();
+    for (const pack of packs) {
+      for (const r of pack.rules) if (r.enabled) userRules.push(r);
+    }
+    const result = runAutoScan({
+      scope: msg.scope || 'selection',
+      enabledBuiltinIds: msg.enabledBuiltinIds || [],
+      userRules,
+    });
+    figma.ui.postMessage({ type: 'auto-scan-result', result });
+  }
+
+  if (msg.type === 'auto-focus-match') {
+    const node = await figma.getNodeByIdAsync(msg.nodeId);
+    if (node && node.type === 'TEXT') {
+      figma.currentPage.selection = [node];
+      figma.viewport.scrollAndZoomIntoView([node]);
+    }
+  }
+
+  if (msg.type === 'auto-apply') {
+    const preset = buildPresetFromMsg(msg);
+    const trueRedaction = msg.trueRedaction === true;
+    const approved: Array<{ nodeId: string; start: number; end: number }> = msg.approvedMatches || [];
+
+    // Group by nodeId, sort ranges descending by start to avoid index shift.
+    const byNode = new Map<string, Array<{ start: number; end: number }>>();
+    for (const m of approved) {
+      if (!byNode.has(m.nodeId)) byNode.set(m.nodeId, []);
+      byNode.get(m.nodeId)!.push({ start: m.start, end: m.end });
+    }
+
+    let successCount = 0;
+    let failureCount = 0;
+
+    for (const [nodeId, ranges] of byNode) {
+      ranges.sort((a, b) => b.start - a.start);
+      let node = await figma.getNodeByIdAsync(nodeId);
+      if (!node || node.type !== 'TEXT') { failureCount += ranges.length; continue; }
+      let textNode = node as TextNode;
+
+      for (const range of ranges) {
+        try {
+          if (textNode.removed) break;
+          await loadAllFontsForTextNode(textNode);
+          const isFull = range.start === 0 && range.end === textNode.characters.length;
+          const isPartialTrue = trueRedaction && !isFull;
+
+          if (isPartialTrue) {
+            await applyPartialTrueRedaction(textNode, preset, range.start, range.end);
+            // Node replaced: skip remaining ranges on this node.
+            successCount++;
+            break;
+          } else {
+            const shapes = applyRedaction(textNode, preset, { start: range.start, end: range.end });
+            if (trueRedaction && isFull && shapes.length > 0) {
+              await applyFullTrueRedaction(textNode, shapes, preset);
+              successCount++;
+              break;
+            }
+            successCount++;
+          }
+        } catch (e) {
+          failureCount++;
+          console.error(e);
+        }
+      }
+    }
+
+    const label = trueRedaction ? 'True-redacted' : 'Redacted';
+    if (failureCount > 0) {
+      figma.notify(`${label} ${successCount} match(es). ${failureCount} failed.`);
+    } else {
+      figma.notify(`${label} ${successCount} match(es).`);
+    }
+    figma.ui.postMessage({ type: 'auto-apply-done', successCount, failureCount });
+  }
+
+  if (msg.type === 'rule-packs-get') {
+    const packs = await loadRulePacks();
+    figma.ui.postMessage({ type: 'rule-packs', packs });
+  }
+
+  if (msg.type === 'rule-packs-set') {
+    const packs: RulePack[] = msg.packs || [];
+    await saveRulePacks(packs);
+    figma.ui.postMessage({ type: 'rule-packs', packs });
+  }
+
   if (msg.type === 'close-plugin') {
     figma.closePlugin();
   }

@@ -11,8 +11,9 @@
        - Surviving text = text nodes, not vectors
      4. Mixed-font single-line whole-node redact → 1 box
      5. Partial redaction where selection ends on space → no horizontal drift on post-fragment
-=
 
+
+### Organic Redaction needs to extend an extra few pixels on the right side due to the top right of the shape being wider than the bottom right this ensures full coverage.
 
 ### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number 
    >> Complexity: Medium | Confidence: 85%
