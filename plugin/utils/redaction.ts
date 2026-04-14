@@ -64,22 +64,30 @@ export interface TextFragment {
   height: number;
 }
 
+export interface ApplyRedactionOptions {
+  /** Expand organic-shape coverage horizontally to compensate for brush stroke asymmetry.
+   *  Non-true redaction only — in true-redaction paths the union/replacement guarantees coverage. */
+  extendCoverage?: boolean;
+}
+
 export function applyRedaction(
   textNode: TextNode,
   preset: RedactionPreset,
-  textRange?: { start: number; end: number }
+  textRange?: { start: number; end: number },
+  opts?: ApplyRedactionOptions
 ): SceneNode[] {
   const start = textRange ? textRange.start : 0;
   const end = textRange ? textRange.end : textNode.characters.length;
 
-  return applyPartialRedaction(textNode, preset, start, end);
+  return applyPartialRedaction(textNode, preset, start, end, opts);
 }
 
 function applyPartialRedaction(
   textNode: TextNode,
   preset: RedactionPreset,
   start: number,
-  end: number
+  end: number,
+  opts?: ApplyRedactionOptions
 ): SceneNode[] {
   const { style, placement } = preset;
   const boxes = getTextRangeBoundingBoxes(textNode, start, end);
@@ -102,11 +110,18 @@ function applyPartialRedaction(
     const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
 
     if (preset.shapeType === 'organic') {
+      // Organic brushes have asymmetric coverage (angled variant's top-right is wider
+      // than bottom-right). Extend +1px left, +1px right (+2px right when angled) to
+      // guarantee full coverage in non-true redaction. True redaction paths skip this
+      // since union/fragment replacement guarantees coverage structurally.
+      const extendLeft = opts && opts.extendCoverage ? 1 : 0;
+      const extendRight = opts && opts.extendCoverage ? (preset.brushAngled ? 2 : 1) : 0;
+
       const marker = createOrganicMarker(
         {
-          x: bbox.x - padding.left,
+          x: bbox.x - padding.left - extendLeft,
           y: bbox.y - padding.top,
-          width: clampedWidth,
+          width: clampedWidth + extendLeft + extendRight,
           height: clampedHeight
         },
         style,

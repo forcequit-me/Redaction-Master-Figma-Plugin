@@ -298,7 +298,7 @@ figma.ui.onmessage = async (msg) => {
         if (isPartialTrue) {
           await applyPartialTrueRedaction(node, preset, start, end);
         } else {
-          const redactionShapes = applyRedaction(node, preset, { start, end });
+          const redactionShapes = applyRedaction(node, preset, { start, end }, { extendCoverage: !trueRedaction });
 
           if (trueRedaction && redactionShapes.length > 0) {
             await applyFullTrueRedaction(node, redactionShapes, preset);
@@ -321,7 +321,7 @@ figma.ui.onmessage = async (msg) => {
         try {
           await loadAllFontsForTextNode(textNode);
 
-          const redactionShapes = applyRedaction(textNode, preset);
+          const redactionShapes = applyRedaction(textNode, preset, undefined, { extendCoverage: !trueRedaction });
 
           if (trueRedaction && redactionShapes.length > 0) {
             await applyFullTrueRedaction(textNode, redactionShapes, preset);
@@ -427,7 +427,7 @@ figma.ui.onmessage = async (msg) => {
           // Non-destructive: apply each range (descending by start to avoid any index shift).
           const descRanges = [...ranges].sort((a, b) => b.start - a.start);
           for (const r of descRanges) {
-            applyRedaction(textNode, preset, { start: r.start, end: r.end });
+            applyRedaction(textNode, preset, { start: r.start, end: r.end }, { extendCoverage: true });
             successCount++;
           }
         }

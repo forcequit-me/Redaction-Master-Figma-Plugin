@@ -1035,7 +1035,7 @@
     </div>
   </div>
 
-  <div class="section">
+  <div class="section" id="strokeSection">
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--spacing-sm);">
       <span style="font-weight: var(--font-weight-bold); font-size: var(--font-size-small);">Stroke</span>
       <div id="strokeEnabled" class="visibility-toggle disabled" title="Toggle Stroke">
@@ -1239,6 +1239,8 @@
       </div>
       <div id="autoMatchList" class="auto-match-list"></div>
     </div>
+
+    <div id="autoStyleSummary" style="font-size:10px; color:var(--figma-color-text-tertiary); padding: 4px 12px; border-top: 1px solid var(--figma-color-border); margin-top: 8px;"></div>
 
     <div class="control-group" style="display: flex; align-items: center; gap: 8px; padding: 0 var(--spacing-md);">
       <input type="checkbox" id="autoTrueRedactionToggle" style="margin: 0; accent-color: #c44;">
@@ -3706,6 +3708,7 @@ function updateBrushPreviews() {
 // Shape type toggle
 const shapeToggleBtn = document.getElementById('shapeToggleBtn');
 const cornerRadiusGroup = document.getElementById('cornerRadiusGroup');
+const strokeSection = document.getElementById('strokeSection');
 shapeToggleBtn.addEventListener('click', () => {
   if (currentShapeType === 'geometric') {
     currentShapeType = 'organic';
@@ -3713,14 +3716,17 @@ shapeToggleBtn.addEventListener('click', () => {
     shapeToggleBtn.classList.add('is-active');
     brushStyleGroup.style.display = 'block';
     cornerRadiusGroup.style.display = 'none';
+    if (strokeSection) strokeSection.style.display = 'none';
   } else {
     currentShapeType = 'geometric';
     shapeToggleBtn.textContent = 'Digital';
     shapeToggleBtn.classList.remove('is-active');
     brushStyleGroup.style.display = 'none';
     cornerRadiusGroup.style.display = '';
+    if (strokeSection) strokeSection.style.display = '';
     closeBrushPanel();
   }
+  if (typeof updateAutoStyleSummary === 'function') updateAutoStyleSummary();
   requestAnimationFrame(() => requestAnimationFrame(resizePlugin));
 });
 
@@ -3851,11 +3857,10 @@ strokeEnabled.onclick = () => {
   toggleStrokeControls();
 };
 
-// Redact button
-redactBtn.onclick = () => {
+// Shared message builder — single source of truth for all style state.
+// Manual and Auto both call this; keeps behavior identical.
+function buildRedactMessage(type, extra) {
   const rgb = fillColor.rgb;
-  const opacity = fillColor.alpha / 100;
-  
   const strokeOptions = isStrokeEnabled ? {
     enabled: true,
     color: strokeColor.hex,
@@ -3866,25 +3871,30 @@ redactBtn.onclick = () => {
     dashes: dashPattern.value
   } : undefined;
 
-  parent.postMessage({
-    pluginMessage: {
-      type: 'redact',
-      placement: currentPlacement,
-      shapeType: currentShapeType,
-      brushStyle: currentBrushStyle,
-      brushAngled: currentBrushAngled,
-      trueRedaction: trueRedactionToggle.checked,
-      options: {
-        color: { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255 },
-        opacity: opacity,
-        cornerRadius: parseInt(cornerRadiusSlider.value),
-        padding: parseInt(paddingSlider.value),
-        stroke: strokeOptions,
-        randomness: isHumanErrorEnabled ? parseInt(randomnessSlider.value) : 0,
-        chaos: isHumanErrorEnabled ? parseInt(chaosSlider.value) : 50
-      }
+  const base = {
+    type: type,
+    placement: currentPlacement,
+    shapeType: currentShapeType,
+    brushStyle: currentBrushStyle,
+    brushAngled: currentBrushAngled,
+    options: {
+      color: { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255 },
+      opacity: fillColor.alpha / 100,
+      cornerRadius: parseInt(cornerRadiusSlider.value),
+      padding: parseInt(paddingSlider.value),
+      stroke: strokeOptions,
+      randomness: isHumanErrorEnabled ? parseInt(randomnessSlider.value) : 0,
+      chaos: isHumanErrorEnabled ? parseInt(chaosSlider.value) : 50
     }
-  }, '*');
+  };
+  return Object.assign(base, extra || {});
+}
+
+// Redact button (Manual tab)
+redactBtn.onclick = () => {
+  parent.postMessage({ pluginMessage: buildRedactMessage('redact', {
+    trueRedaction: trueRedactionToggle.checked,
+  }) }, '*');
 };
 
 closeBtn.onclick = () => {
@@ -3931,6 +3941,22 @@ const autoShowLowConfCheck = document.getElementById('autoShowLowConf');
 const autoApplyBtn = document.getElementById('autoApplyBtn');
 const autoInfo = document.getElementById('autoInfo');
 const autoTrueRedactionToggle = document.getElementById('autoTrueRedactionToggle');
+const autoStyleSummary = document.getElementById('autoStyleSummary');
+
+function updateAutoStyleSummary() {
+  if (!autoStyleSummary) return;
+  const shape = currentShapeType === 'organic' ? ('organic · ' + currentBrushStyle + (currentBrushAngled ? ' (angled)' : '')) : 'geometric';
+  const place = currentPlacement;
+  const fill = fillColor.hex + ' @ ' + fillColor.alpha + '%';
+  const rand = isHumanErrorEnabled ? ('rand ' + randomnessSlider.value + '% / chaos ' + chaosSlider.value + '%') : 'rand off';
+  const stroke = isStrokeEnabled ? ('stroke ' + strokeColor.hex + ' ' + strokeWidth.value + 'px') : 'no stroke';
+  autoStyleSummary.textContent = 'Style (from Manual tab): ' + shape + ' · ' + place + ' · ' + fill + ' · pad ' + paddingSlider.value + ' · radius ' + cornerRadiusSlider.value + ' · ' + rand + ' · ' + stroke;
+}
+// Keep summary in sync when user changes settings on Manual tab.
+['input', 'change'].forEach(ev => {
+  document.addEventListener(ev, updateAutoStyleSummary, true);
+});
+setTimeout(updateAutoStyleSummary, 100);
 
 function matchKey(nodeId, start, end) { return nodeId + ':' + start + ':' + end; }
 
@@ -4075,34 +4101,10 @@ autoApplyBtn.addEventListener('click', () => {
       }
     }
   }
-  const rgb = fillColor.rgb;
-  const strokeOptions = isStrokeEnabled ? {
-    enabled: true,
-    color: strokeColor.hex,
-    width: parseInt(strokeWidth.value),
-    align: strokeAlign.value,
-    join: strokeJoin.value,
-    cap: strokeCap.value,
-    dashes: dashPattern.value
-  } : undefined;
-  parent.postMessage({ pluginMessage: {
-    type: 'auto-apply',
+  parent.postMessage({ pluginMessage: buildRedactMessage('auto-apply', {
     approvedMatches: approved,
     trueRedaction: autoTrueRedactionToggle.checked,
-    placement: currentPlacement,
-    shapeType: currentShapeType,
-    brushStyle: currentBrushStyle,
-    brushAngled: currentBrushAngled,
-    options: {
-      color: { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255 },
-      opacity: fillColor.alpha / 100,
-      cornerRadius: parseInt(cornerRadiusSlider.value),
-      padding: parseInt(paddingSlider.value),
-      stroke: strokeOptions,
-      randomness: isHumanErrorEnabled ? parseInt(randomnessSlider.value) : 0,
-      chaos: isHumanErrorEnabled ? parseInt(chaosSlider.value) : 50
-    }
-  } }, '*');
+  }) }, '*');
   autoInfo.textContent = 'Applying…';
 });
 

@@ -15,7 +15,7 @@
 
 ### Organic Redaction needs to extend an extra few pixels on the right side due to the top right of the shape being wider than the bottom right this ensures full coverage.
 
-###
+### Auto Redaction
   1. Auto tab → "Custom Rules" section → Manage button → panel opens
   2. Fill Name + Pattern + pick Mode (Regex/Exact/Contains/StartsWith) + Category + Confidence                       3. Test button runs pattern vs sample text (sanity check before adding)
   4. Add rule → persists to clientStorage, appears in list with enable/disable + delete

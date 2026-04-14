@@ -190,24 +190,21 @@
     flattened.resize(bbox.width, bbox.height);
     flattened.x = bbox.x;
     flattened.y = bbox.y;
+    const randomness = style.randomness || 0;
+    if (randomness > 0) {
+      const chaos = style.chaos !== void 0 ? style.chaos : 50;
+      const variance = (val) => (getSpacedRandom(chaos) - 0.5) * val * (randomness / 100);
+      const maxJitter = Math.min(bbox.width, bbox.height) * 0.1;
+      flattened.x += variance(maxJitter);
+      flattened.y += variance(maxJitter);
+      flattened.rotation = (getSpacedRandom(chaos) - 0.5) * (randomness / 2);
+    }
     flattened.fills = [{
       type: "SOLID",
       color: style.fillColor,
       opacity: style.fillOpacity
     }];
-    if (style.strokeWeight && style.strokeColor) {
-      flattened.strokes = [{ type: "SOLID", color: style.strokeColor, opacity: 1 }];
-      flattened.strokeWeight = style.strokeWeight;
-      flattened.strokeAlign = style.strokeAlign || "CENTER";
-      if (style.strokeJoin)
-        flattened.strokeJoin = style.strokeJoin;
-      if (style.strokeCap)
-        flattened.strokeCap = style.strokeCap;
-      if (style.dashPattern)
-        flattened.dashPattern = style.dashPattern;
-    } else {
-      flattened.strokes = [];
-    }
+    flattened.strokes = [];
     if (style.effects)
       flattened.effects = style.effects;
     return flattened;
@@ -250,12 +247,12 @@
       randomHistory.shift();
     return r;
   }
-  function applyRedaction(textNode, preset, textRange) {
+  function applyRedaction(textNode, preset, textRange, opts) {
     const start = textRange ? textRange.start : 0;
     const end = textRange ? textRange.end : textNode.characters.length;
-    return applyPartialRedaction(textNode, preset, start, end);
+    return applyPartialRedaction(textNode, preset, start, end, opts);
   }
-  function applyPartialRedaction(textNode, preset, start, end) {
+  function applyPartialRedaction(textNode, preset, start, end, opts) {
     const { style, placement } = preset;
     const boxes = getTextRangeBoundingBoxes(textNode, start, end);
     if (!boxes || boxes.length === 0) {
@@ -273,11 +270,13 @@
       const clampedWidth = Math.max(0.01, bbox.width + padding.left + padding.right);
       const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
       if (preset.shapeType === "organic") {
+        const extendLeft = opts && opts.extendCoverage ? 1 : 0;
+        const extendRight = opts && opts.extendCoverage ? preset.brushAngled ? 2 : 1 : 0;
         const marker = createOrganicMarker(
           {
-            x: bbox.x - padding.left,
+            x: bbox.x - padding.left - extendLeft,
             y: bbox.y - padding.top,
-            width: clampedWidth,
+            width: clampedWidth + extendLeft + extendRight,
             height: clampedHeight
           },
           style,
@@ -1590,7 +1589,7 @@
           if (isPartialTrue) {
             await applyPartialTrueRedaction(node, preset, start, end);
           } else {
-            const redactionShapes = applyRedaction(node, preset, { start, end });
+            const redactionShapes = applyRedaction(node, preset, { start, end }, { extendCoverage: !trueRedaction });
             if (trueRedaction && redactionShapes.length > 0) {
               await applyFullTrueRedaction(node, redactionShapes, preset);
             }
@@ -1607,7 +1606,7 @@
         for (const textNode of textNodes) {
           try {
             await loadAllFontsForTextNode(textNode);
-            const redactionShapes = applyRedaction(textNode, preset);
+            const redactionShapes = applyRedaction(textNode, preset, void 0, { extendCoverage: !trueRedaction });
             if (trueRedaction && redactionShapes.length > 0) {
               await applyFullTrueRedaction(textNode, redactionShapes, preset);
             }
@@ -1700,7 +1699,7 @@
           } else {
             const descRanges = [...ranges].sort((a, b) => b.start - a.start);
             for (const r of descRanges) {
-              applyRedaction(textNode, preset, { start: r.start, end: r.end });
+              applyRedaction(textNode, preset, { start: r.start, end: r.end }, { extendCoverage: true });
               successCount++;
             }
           }
