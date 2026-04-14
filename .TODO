@@ -1,7 +1,4 @@
-### Improve true redaction mode for partial selection by using symbols with same width as replaced letters
-   >> Partial_True_Redaction_Handoff.md
-
-       Manual QA in Figma (no automated tests):
+### Tests to run
      1. cd plugin && npm run build
      2. Load plugin in Figma dev mode
      3. Test matrix from handoff QA checklist:
@@ -12,13 +9,12 @@
        - Mixed-font text node (no font-loading error)
        - Copy/paste from result doesn't reveal redacted text
        - Surviving text = text nodes, not vectors
+     4. Mixed-font single-line whole-node redact → 1 box
+     5. Partial redaction where selection ends on space → no horizontal drift on post-fragment
+=
 
-   >> There is a tiny bit of issue when there is wrapped text the positioning gets a bit messed up after the text is split into different pieces
 
-   >> also mixed font makes 2 redaction boxes instead of 1 even if whole text node is selected
-
-
-### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number (This would be a bonus feature)
+### Auto Redaction for SS Phone ETC maybe custom templates? ie (###) ### #### or all number 
    >> Complexity: Medium | Confidence: 85%
    >> Walk all text nodes, run regex patterns, get character bounding boxes for
    >> matches, auto-place redaction shapes. Custom templates are just regex with
@@ -27,6 +23,7 @@
 
 
 ### Color Swatches? for color pickers both?
+   >> Maybe black red and yellow or black white and yellow 3-4 color swatch, yellow will be semi transparent for highlighting. Split long horizontal color picker into 3-4 buttons on same row. Do the same for stroke color picker. Stroke color pickers will now be above a full width stroke input/slider row. and stroke color picker will be the same design as primary color picker (Rectangles instead of circles)
 
 
 ### Optimize UI/Final Tweaks

@@ -246,6 +246,26 @@ function getLineStarts(textNode: TextNode): number[] {
       lastB = b;
     }
 
+    // Measure paragraph single-line height (max font line-height).
+    // Used as floor for baseHeight on first iteration — prevents false-positive
+    // wrap detection when mixed fonts cause height jumps within a single line.
+    let paraSingleLineH = 0;
+    {
+      const slClone = textNode.clone();
+      try {
+        slClone.visible = false;
+        figma.currentPage.appendChild(slClone);
+        if (para.end < fullText.length) slClone.deleteCharacters(para.end, fullText.length);
+        if (para.start > 0) slClone.deleteCharacters(0, para.start);
+        if (slClone.characters.endsWith('\n')) {
+          slClone.deleteCharacters(slClone.characters.length - 1, slClone.characters.length);
+        }
+        if (slClone.characters.length === 0) slClone.characters = ' ';
+        slClone.textAutoResize = 'WIDTH_AND_HEIGHT';
+        paraSingleLineH = slClone.height;
+      } catch(e) {} finally { if (!slClone.removed) slClone.remove(); }
+    }
+
     let currentLineStart = para.start;
     while (currentLineStart < para.end) {
       let startBpi = breakPoints.findIndex(b => b > currentLineStart);
@@ -276,7 +296,9 @@ function getLineStarts(textNode: TextNode): number[] {
         }
       };
 
-      const baseHeight = getH(breakPoints[startBpi]);
+      const rawBase = getH(breakPoints[startBpi]);
+      const isFirstIter = (currentLineStart === para.start);
+      const baseHeight = isFirstIter ? Math.max(rawBase, paraSingleLineH) : rawBase;
 
       while (low <= high) {
         const mid = Math.floor((low + high) / 2);
@@ -688,17 +710,19 @@ export function getPartialRedactionLayout(
       });
     }
 
-    // Surviving fragment after selection on this line
+    // Surviving fragment after selection on this line.
+    // Compute x from the right side to avoid trim-mismatch when selection
+    // ends on whitespace (xSelectionWidth trims trailing ws, causing drift).
     if (intersectEnd < lineEnd) {
-      const postX = textNode.x + effectiveHalignShift + xStartOffset + xSelectionWidth;
-      const postWidth = effectiveLineWidth - xStartOffset - xSelectionWidth;
-      if (postWidth > 0) {
+      const postFragWidth = measureCleanRangeWidth(textNode, intersectEnd, lineEnd);
+      if (postFragWidth > 0) {
+        const postX = textNode.x + effectiveHalignShift + (effectiveLineWidth - postFragWidth);
         survivingFragments.push({
           start: intersectEnd,
           end: lineEnd,
           x: postX,
           y: textNode.y + verticalShift + bounds.yTop,
-          width: postWidth,
+          width: postFragWidth,
           height: bounds.lh,
         });
       }

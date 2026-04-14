@@ -402,6 +402,29 @@
         breakPoints.push(b);
         lastB = b;
       }
+      let paraSingleLineH = 0;
+      {
+        const slClone = textNode.clone();
+        try {
+          slClone.visible = false;
+          figma.currentPage.appendChild(slClone);
+          if (para.end < fullText.length)
+            slClone.deleteCharacters(para.end, fullText.length);
+          if (para.start > 0)
+            slClone.deleteCharacters(0, para.start);
+          if (slClone.characters.endsWith("\n")) {
+            slClone.deleteCharacters(slClone.characters.length - 1, slClone.characters.length);
+          }
+          if (slClone.characters.length === 0)
+            slClone.characters = " ";
+          slClone.textAutoResize = "WIDTH_AND_HEIGHT";
+          paraSingleLineH = slClone.height;
+        } catch (e) {
+        } finally {
+          if (!slClone.removed)
+            slClone.remove();
+        }
+      }
       let currentLineStart = para.start;
       while (currentLineStart < para.end) {
         let startBpi = breakPoints.findIndex((b) => b > currentLineStart);
@@ -432,7 +455,9 @@
             return 0;
           }
         };
-        const baseHeight = getH(breakPoints[startBpi]);
+        const rawBase = getH(breakPoints[startBpi]);
+        const isFirstIter = currentLineStart === para.start;
+        const baseHeight = isFirstIter ? Math.max(rawBase, paraSingleLineH) : rawBase;
         while (low <= high) {
           const mid = Math.floor((low + high) / 2);
           const h = getH(breakPoints[mid]);
@@ -824,15 +849,15 @@
         });
       }
       if (intersectEnd < lineEnd) {
-        const postX = textNode.x + effectiveHalignShift + xStartOffset + xSelectionWidth;
-        const postWidth = effectiveLineWidth - xStartOffset - xSelectionWidth;
-        if (postWidth > 0) {
+        const postFragWidth = measureCleanRangeWidth(textNode, intersectEnd, lineEnd);
+        if (postFragWidth > 0) {
+          const postX = textNode.x + effectiveHalignShift + (effectiveLineWidth - postFragWidth);
           survivingFragments.push({
             start: intersectEnd,
             end: lineEnd,
             x: postX,
             y: textNode.y + verticalShift + bounds.yTop,
-            width: postWidth,
+            width: postFragWidth,
             height: bounds.lh
           });
         }
