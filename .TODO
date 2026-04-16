@@ -41,7 +41,7 @@
 ### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
    >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
    >> Typical wins: batch node operations, reduce figma.currentPage traversals,
-   >> debounce UI updates. Profile first for best results.
+   >> debounce UI updates. Profile first for best results. 
 
 
 ### check all actions in console for any errors
