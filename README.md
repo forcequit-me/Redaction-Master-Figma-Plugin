@@ -61,6 +61,11 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
 This section is under construction.
 
 
+## Additional Notes Revise later
+  - Auto Scan/Redact only one page at a time to review and approve redactions, processing more than one page at a time is computationally expensive and time consuming.
+  - 
+
+
 ## Documentation
 
 - [Release_Guide.md](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/Release_Guide.md) - Publishing requirements and checklist.
