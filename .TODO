@@ -5,6 +5,9 @@ There are some issues with redactions on text that has been wrapped so far verti
 ### Thorough Testing
 
 
+### Figure out how to let tom test on his own machine
+
+
 ### Tests to run
      1. cd plugin && npm run build
      2. Load plugin in Figma dev mode
