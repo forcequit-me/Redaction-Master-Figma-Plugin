@@ -1,4 +1,4 @@
-import { getTextNodes, applyRedaction, getPartialRedactionLayout, getMultiPartialRedactionLayout } from './utils/redaction';
+import { getTextNodes, applyRedaction, getPartialRedactionLayout, getMultiPartialRedactionLayout, clearLayoutCache } from './utils/redaction';
 import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
 import { BUILTIN_DETECTORS, UserRule, RulePack } from './utils/detectors';
@@ -277,7 +277,7 @@ function buildPresetFromMsg(msg: any): RedactionPreset {
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'redact') {
-    const _t0 = Date.now();
+    clearLayoutCache();
     const { trueRedaction } = msg;
     const preset = buildPresetFromMsg(msg);
 
@@ -345,7 +345,6 @@ figma.ui.onmessage = async (msg) => {
     } else {
       figma.notify('Select text to redact');
     }
-    console.log(`[perf] redact (total): ${(Date.now() - _t0).toFixed(1)}ms`);
   }
 
   if (msg.type === 'auto-list-detectors') {
@@ -362,7 +361,6 @@ figma.ui.onmessage = async (msg) => {
   }
 
   if (msg.type === 'auto-scan') {
-    const _t0 = Date.now();
     const userRules: UserRule[] = [];
     const packs = await loadRulePacks();
     for (const pack of packs) {
@@ -373,7 +371,6 @@ figma.ui.onmessage = async (msg) => {
       enabledBuiltinIds: msg.enabledBuiltinIds || [],
       userRules,
     });
-    console.log(`[perf] auto-scan (total): ${(Date.now() - _t0).toFixed(1)}ms`);
     figma.ui.postMessage({ type: 'auto-scan-result', result });
   }
 
@@ -386,7 +383,7 @@ figma.ui.onmessage = async (msg) => {
   }
 
   if (msg.type === 'auto-apply') {
-    const _t0 = Date.now();
+    clearLayoutCache();
     const preset = buildPresetFromMsg(msg);
     const trueRedaction = msg.trueRedaction === true;
     const approved: Array<{ nodeId: string; start: number; end: number }> = msg.approvedMatches || [];
@@ -449,7 +446,6 @@ figma.ui.onmessage = async (msg) => {
     } else {
       figma.notify(`${label} ${successCount} match(es).`);
     }
-    console.log(`[perf] auto-apply (total): ${(Date.now() - _t0).toFixed(1)}ms (${successCount} success, ${failureCount} fail)`);
     figma.ui.postMessage({ type: 'auto-apply-done', successCount, failureCount });
   }
 

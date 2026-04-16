@@ -38,16 +38,6 @@
    menus
 
 
-### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY - Will need timing features to actually test this first.
-   >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
-   >> Typical wins: batch node operations, reduce figma.currentPage traversals,
-   >> debounce UI updates. Profile first for best results. 
-
-
-### check all actions in console for any errors
-   >> Complexity: Low | Confidence: 95% | Vibe Code Time: 30 min - 1 hour
-   >> Manual QA pass. Run every action, watch console, fix what breaks.
-
 
 ### Thorough Testing
 
