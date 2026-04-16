@@ -211,6 +211,15 @@
   }
 
   // utils/redaction.ts
+  var _mcrwCalls = 0;
+  var _mcrwTime = 0;
+  function resetPerfCounters() {
+    _mcrwCalls = 0;
+    _mcrwTime = 0;
+  }
+  function getPerfSummary() {
+    return { measureCleanRangeWidth: { calls: _mcrwCalls, ms: +_mcrwTime.toFixed(1) } };
+  }
   var randomHistory = [];
   function getSpacedRandom(chaosLevel = 50) {
     let r = 0;
@@ -361,6 +370,7 @@
     return rects;
   }
   function getLineStarts(textNode) {
+    const _t0 = Date.now();
     const fullText = textNode.characters;
     if (!fullText || fullText.length === 0)
       return [0];
@@ -482,9 +492,11 @@
     if (lineStarts.length === 0 || lineStarts[lineStarts.length - 1] < fullText.length) {
       lineStarts.push(fullText.length);
     }
+    console.log(`[perf] getLineStarts: ${(Date.now() - _t0).toFixed(1)}ms (${lineStarts.length - 1} lines)`);
     return lineStarts;
   }
   function getLineYBounds(textNode, lineStarts) {
+    const _t0 = Date.now();
     const fullText = textNode.characters;
     const isAutoWidth = textNode.textAutoResize === "WIDTH_AND_HEIGHT";
     let verifiedH = [0];
@@ -557,9 +569,11 @@
         verticalShift = textNode.height - totalTextLayoutHeight;
       }
     }
+    console.log(`[perf] getLineYBounds: ${(Date.now() - _t0).toFixed(1)}ms (${lineStarts.length - 1} lines)`);
     return { bounds, verticalShift };
   }
   function measureCleanRangeWidth(textNode, rangeStart, rangeEnd) {
+    const _t0 = Date.now();
     const fullText = textNode.characters;
     const clone = textNode.clone();
     let width = 0;
@@ -594,9 +608,13 @@
       if (!clone.removed)
         clone.remove();
     }
+    _mcrwCalls++;
+    _mcrwTime += Date.now() - _t0;
     return width;
   }
   function getTextRangeBoundingBoxes(textNode, start, end) {
+    const _t0 = Date.now();
+    resetPerfCounters();
     const fullText = textNode.characters;
     if (start >= end || !fullText || fullText.length === 0)
       return [];
@@ -755,9 +773,13 @@
         }
       }
     }
+    const _perf = getPerfSummary();
+    console.log(`[perf] getTextRangeBoundingBoxes: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
     return lineBoxes;
   }
   function getPartialRedactionLayout(textNode, start, end) {
+    const _t0 = Date.now();
+    resetPerfCounters();
     const empty = { redactionBoxes: [], survivingFragments: [] };
     const fullText = textNode.characters;
     if (start >= end || !fullText || fullText.length === 0)
@@ -862,9 +884,13 @@
         }
       }
     }
+    const _perf = getPerfSummary();
+    console.log(`[perf] getPartialRedactionLayout: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
     return { redactionBoxes, survivingFragments };
   }
   function getMultiPartialRedactionLayout(textNode, ranges) {
+    const _t0 = Date.now();
+    resetPerfCounters();
     const empty = { redactionBoxes: [], survivingFragments: [] };
     const fullText = textNode.characters;
     if (!fullText || fullText.length === 0)
@@ -992,6 +1018,8 @@
         }
       }
     }
+    const _perf = getPerfSummary();
+    console.log(`[perf] getMultiPartialRedactionLayout: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
     return { redactionBoxes, survivingFragments };
   }
   function getTextNodes(selection) {
@@ -1229,6 +1257,7 @@
     return null;
   }
   function scanText(text, opts) {
+    const _t0 = Date.now();
     const matches = [];
     for (const det of BUILTIN_DETECTORS) {
       if (!opts.enabledBuiltinIds.has(det.id))
@@ -1294,6 +1323,7 @@
       }
       merged.push(cur);
     }
+    console.log(`[perf] scanText: ${(Date.now() - _t0).toFixed(1)}ms (${text.length} chars, ${merged.length} matches)`);
     return merged;
   }
 
@@ -1575,6 +1605,7 @@
   }
   figma.ui.onmessage = async (msg) => {
     if (msg.type === "redact") {
+      const _t0 = Date.now();
       const { trueRedaction } = msg;
       const preset = buildPresetFromMsg(msg);
       const selection = figma.currentPage.selection;
@@ -1626,6 +1657,7 @@
       } else {
         figma.notify("Select text to redact");
       }
+      console.log(`[perf] redact (total): ${(Date.now() - _t0).toFixed(1)}ms`);
     }
     if (msg.type === "auto-list-detectors") {
       figma.ui.postMessage({
@@ -1640,6 +1672,7 @@
       });
     }
     if (msg.type === "auto-scan") {
+      const _t0 = Date.now();
       const userRules = [];
       const packs = await loadRulePacks();
       for (const pack of packs) {
@@ -1652,6 +1685,7 @@
         enabledBuiltinIds: msg.enabledBuiltinIds || [],
         userRules
       });
+      console.log(`[perf] auto-scan (total): ${(Date.now() - _t0).toFixed(1)}ms`);
       figma.ui.postMessage({ type: "auto-scan-result", result });
     }
     if (msg.type === "auto-focus-match") {
@@ -1662,6 +1696,7 @@
       }
     }
     if (msg.type === "auto-apply") {
+      const _t0 = Date.now();
       const preset = buildPresetFromMsg(msg);
       const trueRedaction = msg.trueRedaction === true;
       const approved = msg.approvedMatches || [];
@@ -1715,6 +1750,7 @@
       } else {
         figma.notify(`${label} ${successCount} match(es).`);
       }
+      console.log(`[perf] auto-apply (total): ${(Date.now() - _t0).toFixed(1)}ms (${successCount} success, ${failureCount} fail)`);
       figma.ui.postMessage({ type: "auto-apply-done", successCount, failureCount });
     }
     if (msg.type === "rule-packs-get") {

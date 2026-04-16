@@ -38,7 +38,7 @@
    menus
 
 
-### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY
+### Optimize Plugin (Speed? Redundant code? etc) - PROBABLY NOT NECESSARY - Will need timing features to actually test this first.
    >> Complexity: Low-Medium | Confidence: 80% | Vibe Code Time: 2-4 hours
    >> Typical wins: batch node operations, reduce figma.currentPage traversals,
    >> debounce UI updates. Profile first for best results. 
@@ -55,11 +55,3 @@
 ### Update README.md and include info from CUSTOM_RULES.md
 
 
-================================================================================
-PRIORITY RECOMMENDATION:
-================================================================================
-   1. Auto Redaction                  -- High-value feature, moderate effort
-   2. Tweak UI                        -- High Value
-   3. Color Swatches                  -- Medium Value
-   4. Optimize                        -- Do after features stabilize
-   5. Console error check             -- Housekeeping, prevents user-facing bugs

@@ -1,6 +1,12 @@
 import { RedactionPreset, RedactionStyle } from './presets';
 import { createOrganicMarker } from './organic';
 
+// --- Perf instrumentation ---
+let _mcrwCalls = 0;
+let _mcrwTime = 0;
+export function resetPerfCounters() { _mcrwCalls = 0; _mcrwTime = 0; }
+export function getPerfSummary() { return { measureCleanRangeWidth: { calls: _mcrwCalls, ms: +_mcrwTime.toFixed(1) } }; }
+
 let randomHistory: number[] = [];
 export function getSpacedRandom(chaosLevel: number = 50): number {
   let r = 0;
@@ -217,6 +223,7 @@ interface LineYBound {
 }
 
 function getLineStarts(textNode: TextNode): number[] {
+  const _t0 = Date.now();
   const fullText = textNode.characters;
   if (!fullText || fullText.length === 0) return [0];
 
@@ -343,6 +350,7 @@ function getLineStarts(textNode: TextNode): number[] {
     lineStarts.push(fullText.length);
   }
 
+  console.log(`[perf] getLineStarts: ${(Date.now() - _t0).toFixed(1)}ms (${lineStarts.length - 1} lines)`);
   return lineStarts;
 }
 
@@ -350,6 +358,7 @@ function getLineYBounds(
   textNode: TextNode,
   lineStarts: number[]
 ): { bounds: LineYBound[]; verticalShift: number } {
+  const _t0 = Date.now();
   const fullText = textNode.characters;
   const isAutoWidth = textNode.textAutoResize === 'WIDTH_AND_HEIGHT';
 
@@ -415,6 +424,7 @@ function getLineYBounds(
     }
   }
 
+  console.log(`[perf] getLineYBounds: ${(Date.now() - _t0).toFixed(1)}ms (${lineStarts.length - 1} lines)`);
   return { bounds, verticalShift };
 }
 
@@ -423,6 +433,7 @@ function measureCleanRangeWidth(
   rangeStart: number,
   rangeEnd: number
 ): number {
+  const _t0 = Date.now();
   const fullText = textNode.characters;
   const clone = textNode.clone();
   let width = 0;
@@ -450,6 +461,7 @@ function measureCleanRangeWidth(
       vector.remove();
     } catch(e) { width = clone.width; }
   } catch(e) {} finally { if (!clone.removed) clone.remove(); }
+  _mcrwCalls++; _mcrwTime += Date.now() - _t0;
   return width;
 }
 
@@ -458,6 +470,8 @@ export function getTextRangeBoundingBoxes(
   start: number,
   end: number
 ): BoundingBox[] {
+  const _t0 = Date.now();
+  resetPerfCounters();
   const fullText = textNode.characters;
   if (start >= end || !fullText || fullText.length === 0) return [];
 
@@ -615,6 +629,8 @@ export function getTextRangeBoundingBoxes(
     }
   }
 
+  const _perf = getPerfSummary();
+  console.log(`[perf] getTextRangeBoundingBoxes: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
   return lineBoxes;
 }
 
@@ -623,6 +639,8 @@ export function getPartialRedactionLayout(
   start: number,
   end: number
 ): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[] } {
+  const _t0 = Date.now();
+  resetPerfCounters();
   const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[] };
   const fullText = textNode.characters;
   if (start >= end || !fullText || fullText.length === 0) return empty;
@@ -744,6 +762,8 @@ export function getPartialRedactionLayout(
     }
   }
 
+  const _perf = getPerfSummary();
+  console.log(`[perf] getPartialRedactionLayout: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
   return { redactionBoxes, survivingFragments };
 }
 
@@ -751,6 +771,8 @@ export function getMultiPartialRedactionLayout(
   textNode: TextNode,
   ranges: Array<{ start: number; end: number }>
 ): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[] } {
+  const _t0 = Date.now();
+  resetPerfCounters();
   const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[] };
   const fullText = textNode.characters;
   if (!fullText || fullText.length === 0) return empty;
@@ -886,6 +908,8 @@ export function getMultiPartialRedactionLayout(
     }
   }
 
+  const _perf = getPerfSummary();
+  console.log(`[perf] getMultiPartialRedactionLayout: ${(Date.now() - _t0).toFixed(1)}ms | measureCleanRangeWidth: ${_perf.measureCleanRangeWidth.calls} calls, ${_perf.measureCleanRangeWidth.ms}ms`);
   return { redactionBoxes, survivingFragments };
 }
 
