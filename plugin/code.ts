@@ -1,4 +1,4 @@
-import { getTextNodes, applyRedaction, getPartialRedactionLayout, getMultiPartialRedactionLayout, clearLayoutCache } from './utils/redaction';
+import { getTextNodes, applyRedaction, applyRedactionFromBoxes, getMultiPartialRedactionLayout, clearLayoutCache } from './utils/redaction';
 import { RedactionPreset, RedactionStyle } from './utils/presets';
 import { ORGANIC_BRUSHES } from './utils/organic';
 import { BUILTIN_DETECTORS, UserRule, RulePack } from './utils/detectors';
@@ -72,13 +72,14 @@ async function applyMultiPartialTrueRedaction(
   if (sourceIndex === -1) return;
 
   const layout = getMultiPartialRedactionLayout(textNode, ranges);
-  const { survivingFragments } = layout;
+  const { survivingFragments, unaffectedLineRuns } = layout;
 
+  const originalWidth = textNode.width;
   const createdTextFragments: TextNode[] = [];
   const createdShapes: SceneNode[] = [];
 
   try {
-    // Surviving text clones
+    // Mid-line partial surviving text clones (preserve per-fragment halign math).
     for (const fragment of survivingFragments) {
       if (fragment.start >= fragment.end) continue;
       const clone = textNode.clone();
@@ -94,11 +95,28 @@ async function applyMultiPartialTrueRedaction(
       createdTextFragments.push(clone);
     }
 
-    // Create redaction shapes per range (applyRedaction auto-inserts into parent).
-    for (const r of ranges) {
-      const shapes = applyRedaction(textNode, preset, { start: r.start, end: r.end });
-      createdShapes.push(...shapes);
+    // Unaffected line runs: one clone per contiguous block. Preserve original
+    // width so halign/justification inside the block matches the source node.
+    for (const run of unaffectedLineRuns) {
+      if (run.start >= run.end) continue;
+      const clone = textNode.clone();
+      if (run.end < clone.characters.length) {
+        clone.deleteCharacters(run.end, clone.characters.length);
+      }
+      if (run.start > 0) {
+        clone.deleteCharacters(0, run.start);
+      }
+      clone.textAutoResize = 'NONE';
+      clone.resize(originalWidth, Math.max(1, clone.height));
+      clone.textAutoResize = 'HEIGHT';
+      clone.x = run.x;
+      clone.y = run.y;
+      createdTextFragments.push(clone);
     }
+
+    // Redaction shapes drawn from pre-computed layout boxes (skips bbox recompute).
+    const shapes = applyRedactionFromBoxes(textNode, preset, layout.redactionBoxes);
+    createdShapes.push(...shapes);
 
     // Insert text fragments into parent
     let insertIndex = sourceIndex;
@@ -122,82 +140,6 @@ async function applyMultiPartialTrueRedaction(
       groupItems[0].name = 'True Redaction';
     }
   } catch (error) {
-    for (const node of [...createdShapes, ...createdTextFragments]) {
-      if (!node.removed) node.remove();
-    }
-    throw error;
-  }
-}
-
-async function applyPartialTrueRedaction(
-  textNode: TextNode,
-  preset: RedactionPreset,
-  start: number,
-  end: number
-): Promise<void> {
-  const parent = textNode.parent;
-  if (!parent) return;
-
-  await loadAllFontsForTextNode(textNode);
-
-  const sourceIndex = parent.children.indexOf(textNode);
-  if (sourceIndex === -1) return;
-
-  const layout = getPartialRedactionLayout(textNode, start, end);
-  const { survivingFragments } = layout;
-
-  const createdTextFragments: TextNode[] = [];
-  const createdShapes: SceneNode[] = [];
-
-  try {
-    // Build surviving text fragment clones
-    for (const fragment of survivingFragments) {
-      if (fragment.start >= fragment.end) continue;
-
-      const clone = textNode.clone();
-
-      // Trim to fragment range (delete end first to preserve indices)
-      if (fragment.end < clone.characters.length) {
-        clone.deleteCharacters(fragment.end, clone.characters.length);
-      }
-      if (fragment.start > 0) {
-        clone.deleteCharacters(0, fragment.start);
-      }
-
-      clone.textAutoResize = 'WIDTH_AND_HEIGHT';
-      clone.x = fragment.x;
-      clone.y = fragment.y;
-
-      createdTextFragments.push(clone);
-    }
-
-    // Create redaction shapes via existing geometry path (auto-inserts into parent)
-    const redactionShapes = applyRedaction(textNode, preset, { start, end });
-    createdShapes.push(...redactionShapes);
-
-    // Insert text fragments into parent
-    let insertIndex = sourceIndex;
-    for (const fragmentNode of createdTextFragments) {
-      parent.insertChild(insertIndex, fragmentNode);
-      insertIndex++;
-    }
-
-    // Remove original text node
-    textNode.remove();
-
-    // Group all created nodes with correct stacking order
-    const groupItems = preset.placement === 'under'
-      ? [...createdShapes, ...createdTextFragments]
-      : [...createdTextFragments, ...createdShapes];
-
-    if (groupItems.length > 1) {
-      const group = figma.group(groupItems, parent);
-      group.name = 'True Redaction';
-    } else if (groupItems.length === 1) {
-      groupItems[0].name = 'True Redaction';
-    }
-  } catch (error) {
-    // Cleanup on failure
     for (const node of [...createdShapes, ...createdTextFragments]) {
       if (!node.removed) node.remove();
     }
@@ -298,7 +240,7 @@ figma.ui.onmessage = async (msg) => {
         const isPartialTrue = trueRedaction && (start > 0 || end < node.characters.length);
 
         if (isPartialTrue) {
-          await applyPartialTrueRedaction(node, preset, start, end);
+          await applyMultiPartialTrueRedaction(node, preset, [{ start, end }]);
         } else {
           const redactionShapes = applyRedaction(node, preset, { start, end }, { extendCoverage: !trueRedaction });
 

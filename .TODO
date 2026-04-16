@@ -1,4 +1,6 @@
 ### Thorough Testing
+Post Opus 4.7 notes:
+There are some issues with redactions on text that has been wrapped so far vertically the letters are all stacked, we appear to be grouping redaction boxes that are very large vertically to cover multiple letters as if suddenly using a larger marker than the height of the font.
 
 
 ### Tests to run

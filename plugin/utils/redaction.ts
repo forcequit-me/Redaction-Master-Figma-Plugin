@@ -3,7 +3,7 @@ import { createOrganicMarker } from './organic';
 
 // --- Layout cache (avoids recomputing line starts/bounds for same node) ---
 const _lineStartsCache = new Map<string, number[]>();
-const _lineYBoundsCache = new Map<string, { bounds: LineYBound[]; verticalShift: number }>();
+const _lineYBoundsCache = new Map<string, { bounds: Array<LineYBound | undefined>; verticalShift: number }>();
 export function clearLayoutCache() {
   _lineStartsCache.clear();
   _lineYBoundsCache.clear();
@@ -90,26 +90,12 @@ export function applyRedaction(
   return applyPartialRedaction(textNode, preset, start, end, opts);
 }
 
-function applyPartialRedaction(
-  textNode: TextNode,
+function buildShapesFromBoxes(
   preset: RedactionPreset,
-  start: number,
-  end: number,
+  boxes: BoundingBox[],
   opts?: ApplyRedactionOptions
 ): SceneNode[] {
-  const { style, placement } = preset;
-  const boxes = getTextRangeBoundingBoxes(textNode, start, end);
-  
-  if (!boxes || boxes.length === 0) {
-    return [];
-  }
-
-  const parent = textNode.parent;
-  if (!parent) return [];
-
-  const nodeIndex = parent.children.indexOf(textNode);
-  if (nodeIndex === -1) return [];
-
+  const { style } = preset;
   const rects: SceneNode[] = [];
   const { padding } = style;
 
@@ -118,10 +104,6 @@ function applyPartialRedaction(
     const clampedHeight = Math.max(0.01, bbox.height + padding.top + padding.bottom);
 
     if (preset.shapeType === 'organic') {
-      // Organic brushes have asymmetric coverage (angled variant's top-right is wider
-      // than bottom-right). Extend +1px left, +1px right (+2px right when angled) to
-      // guarantee full coverage in non-true redaction. True redaction paths skip this
-      // since union/fragment replacement guarantees coverage structurally.
       const extendLeft = opts && opts.extendCoverage ? 1 : 0;
       const extendRight = opts && opts.extendCoverage ? (preset.brushAngled ? 2 : 1) : 0;
 
@@ -199,10 +181,31 @@ function applyPartialRedaction(
     }
   }
 
+  return rects;
+}
+
+function applyPartialRedaction(
+  textNode: TextNode,
+  preset: RedactionPreset,
+  start: number,
+  end: number,
+  opts?: ApplyRedactionOptions
+): SceneNode[] {
+  const { style, placement } = preset;
+  const boxes = getTextRangeBoundingBoxes(textNode, start, end);
+
+  if (!boxes || boxes.length === 0) return [];
+
+  const parent = textNode.parent;
+  if (!parent) return [];
+
+  const nodeIndex = parent.children.indexOf(textNode);
+  if (nodeIndex === -1) return [];
+
+  const rects = buildShapesFromBoxes(preset, boxes, opts);
+
   if (placement === 'under') {
-    for (const r of rects) {
-      parent.insertChild(nodeIndex, r);
-    }
+    for (const r of rects) parent.insertChild(nodeIndex, r);
     const autoTextColor = style.textColor || { r: 1, g: 1, b: 1 };
     textNode.setRangeFills(start, end, [{
       type: 'SOLID',
@@ -210,10 +213,30 @@ function applyPartialRedaction(
       opacity: style.textOpacity || 1
     }]);
   } else {
-    for (const r of rects) {
-      parent.insertChild(nodeIndex + 1, r);
-    }
+    for (const r of rects) parent.insertChild(nodeIndex + 1, r);
   }
+
+  return rects;
+}
+
+/** True-redaction path: shapes built from pre-computed layout boxes and
+ *  inserted into parent. Skips bounding-box recomputation. Does not touch
+ *  text fills — the source textNode is about to be removed. */
+export function applyRedactionFromBoxes(
+  textNode: TextNode,
+  preset: RedactionPreset,
+  boxes: BoundingBox[]
+): SceneNode[] {
+  if (!boxes || boxes.length === 0) return [];
+  const parent = textNode.parent;
+  if (!parent) return [];
+  const nodeIndex = parent.children.indexOf(textNode);
+  if (nodeIndex === -1) return [];
+
+  const rects = buildShapesFromBoxes(preset, boxes);
+
+  const insertAt = preset.placement === 'under' ? nodeIndex : nodeIndex + 1;
+  for (const r of rects) parent.insertChild(insertAt, r);
 
   return rects;
 }
@@ -360,21 +383,24 @@ function getLineStarts(textNode: TextNode): number[] {
 
 function getLineYBounds(
   textNode: TextNode,
-  lineStarts: number[]
-): { bounds: LineYBound[]; verticalShift: number } {
+  lineStarts: number[],
+  requiredLines?: Set<number>
+): { bounds: Array<LineYBound | undefined>; verticalShift: number } {
   const cacheKey = textNode.id;
-  const cached = _lineYBoundsCache.get(cacheKey);
-  if (cached) return cached;
+  const useSubset = !!requiredLines;
+  if (!useSubset) {
+    const cached = _lineYBoundsCache.get(cacheKey);
+    if (cached) return cached;
+  }
   const fullText = textNode.characters;
   const isAutoWidth = textNode.textAutoResize === 'WIDTH_AND_HEIGHT';
 
-  let verifiedH: number[] = [0];
-  let previousH = 0;
-  for (let l = 1; l < lineStarts.length; l++) {
+  // Measure cumulative text height up to end of line l (one clone per needed line).
+  const measureCumulativeH = (l: number): number => {
     const lineEnd = lineStarts[l];
     const clone = textNode.clone();
     clone.visible = false;
-    let h = previousH;
+    let h = 0;
     try {
       figma.currentPage.appendChild(clone);
       clone.x = textNode.absoluteTransform[0][2];
@@ -386,18 +412,11 @@ function getLineYBounds(
       clone.textAutoResize = isAutoWidth ? 'WIDTH_AND_HEIGHT' : 'HEIGHT';
       if (!isAutoWidth) clone.resize(textNode.width, clone.height);
       h = clone.height;
-    } catch(e) {} finally { clone.remove(); }
-    verifiedH.push(h);
-    previousH = h;
-  }
+    } catch (e) {} finally { clone.remove(); }
+    return h;
+  };
 
-  const bounds: LineYBound[] = [];
-  for (let l = 0; l < lineStarts.length - 1; l++) {
-    const lineStart = lineStarts[l];
-    const lineEnd = lineStarts[l + 1];
-    if (lineStart >= lineEnd) continue;
-
-    const h = verifiedH[l + 1];
+  const measureLineHeight = (lineStart: number, lineEnd: number): number => {
     const lineClone = textNode.clone();
     lineClone.visible = false;
     let lh = 0;
@@ -414,12 +433,48 @@ function getLineYBounds(
       if (!isAutoWidth) lineClone.resize(textNode.width, lineClone.height);
       if (lineClone.characters.length === 0) lineClone.characters = ' ';
       lh = lineClone.height;
-    } catch(e) {} finally { lineClone.remove(); }
+    } catch (e) {} finally { lineClone.remove(); }
+    return lh;
+  };
 
-    bounds.push({ yTop: h - lh, yBottom: h, lh });
+  const bounds: Array<LineYBound | undefined> = new Array(lineStarts.length - 1);
+
+  if (useSubset) {
+    for (const l of requiredLines!) {
+      if (l < 0 || l >= lineStarts.length - 1) continue;
+      const lineStart = lineStarts[l];
+      const lineEnd = lineStarts[l + 1];
+      if (lineStart >= lineEnd) continue;
+      const h = measureCumulativeH(l + 1);
+      const lh = measureLineHeight(lineStart, lineEnd);
+      bounds[l] = { yTop: h - lh, yBottom: h, lh };
+    }
+  } else {
+    const verifiedH: number[] = [0];
+    for (let l = 1; l < lineStarts.length; l++) {
+      verifiedH.push(measureCumulativeH(l));
+    }
+    for (let l = 0; l < lineStarts.length - 1; l++) {
+      const lineStart = lineStarts[l];
+      const lineEnd = lineStarts[l + 1];
+      if (lineStart >= lineEnd) continue;
+      const h = verifiedH[l + 1];
+      const lh = measureLineHeight(lineStart, lineEnd);
+      bounds[l] = { yTop: h - lh, yBottom: h, lh };
+    }
   }
 
-  const totalTextLayoutHeight = bounds.length > 0 ? bounds[bounds.length - 1].yBottom : 0;
+  // Vertical shift requires total text height. Derive from last defined bound,
+  // or measure full text once if last line wasn't in subset.
+  let totalTextLayoutHeight = 0;
+  for (let i = bounds.length - 1; i >= 0; i--) {
+    const b = bounds[i];
+    if (b) { totalTextLayoutHeight = b.yBottom; break; }
+  }
+  if (useSubset && totalTextLayoutHeight === 0 && lineStarts.length > 1) {
+    totalTextLayoutHeight = measureCumulativeH(lineStarts.length - 1);
+  }
+
   let verticalShift = 0;
   if (textNode.textAutoResize === 'NONE' || textNode.textAutoResize === 'WIDTH_AND_HEIGHT') {
     const valign = textNode.textAlignVertical;
@@ -431,7 +486,7 @@ function getLineYBounds(
   }
 
   const result = { bounds, verticalShift };
-  _lineYBoundsCache.set(cacheKey, result);
+  if (!useSubset) _lineYBoundsCache.set(cacheKey, result);
   return result;
 }
 
@@ -635,140 +690,18 @@ export function getTextRangeBoundingBoxes(
   return lineBoxes;
 }
 
-export function getPartialRedactionLayout(
-  textNode: TextNode,
-  start: number,
-  end: number
-): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[] } {
-  const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[] };
-  const fullText = textNode.characters;
-  if (start >= end || !fullText || fullText.length === 0) return empty;
-  if (!textNode.parent) return empty;
-
-  const lineStarts = getLineStarts(textNode);
-  const { bounds: lineYBounds, verticalShift } = getLineYBounds(textNode, lineStarts);
-  const halign = textNode.textAlignHorizontal;
-
-  const redactionBoxes: BoundingBox[] = [];
-  const survivingFragments: TextFragment[] = [];
-
-  for (let l = 0; l < lineStarts.length - 1; l++) {
-    const lineStart = lineStarts[l];
-    const lineEnd = lineStarts[l + 1];
-    if (lineStart >= lineEnd) continue;
-    if (l >= lineYBounds.length) continue;
-
-    const bounds = lineYBounds[l];
-    const isLastLineOfParagraph = (l === lineStarts.length - 2) || (fullText[lineEnd - 1] === '\n');
-    const lineWidth = measureCleanRangeWidth(textNode, lineStart, lineEnd);
-
-    let halignShift = 0;
-    if (halign === 'CENTER') halignShift = (textNode.width - lineWidth) / 2;
-    else if (halign === 'RIGHT') halignShift = textNode.width - lineWidth;
-
-    const intersectStart = Math.max(start, lineStart);
-    const intersectEnd = Math.min(end, lineEnd);
-
-    if (intersectStart >= intersectEnd) {
-      // Entire line is surviving
-      survivingFragments.push({
-        start: lineStart,
-        end: lineEnd,
-        x: textNode.x + halignShift,
-        y: textNode.y + verticalShift + bounds.yTop,
-        width: lineWidth,
-        height: bounds.lh,
-      });
-      continue;
-    }
-
-    // Line overlaps with selection — compute offsets
-    let xStartOffset = 0;
-    let xSelectionWidth = 0;
-    let effectiveLineWidth = lineWidth;
-    let effectiveHalignShift = halignShift;
-
-    if (intersectStart > lineStart) {
-      const postWidth = measureCleanRangeWidth(textNode, intersectStart, lineEnd);
-      xStartOffset = Math.max(0, lineWidth - postWidth);
-    }
-
-    if (intersectStart === lineStart && intersectEnd === lineEnd) {
-      xSelectionWidth = lineWidth;
-    } else {
-      xSelectionWidth = measureCleanRangeWidth(textNode, intersectStart, intersectEnd);
-    }
-
-    // Justification handling
-    if (halign === 'JUSTIFIED' && !isLastLineOfParagraph && xSelectionWidth > 0) {
-      const slack = textNode.width - lineWidth;
-      if (slack > 0) {
-        const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, '');
-        const spacesTotal = (fullLineText.match(/[ \u00A0]/g) || []).length;
-        if (spacesTotal > 0) {
-          const spaceSlack = slack / spacesTotal;
-          const preText = fullText.substring(lineStart, intersectStart);
-          const selText = fullText.substring(intersectStart, intersectEnd).replace(/[ \u00A0]+$/, '');
-          const spacesPre = (preText.match(/[ \u00A0]/g) || []).length;
-          const spacesSel = (selText.match(/[ \u00A0]/g) || []).length;
-          xStartOffset += spacesPre * spaceSlack;
-          xSelectionWidth += spacesSel * spaceSlack;
-          effectiveLineWidth = textNode.width;
-          effectiveHalignShift = 0;
-        }
-      }
-    }
-
-    // Redaction box
-    if (xSelectionWidth > 0) {
-      redactionBoxes.push({
-        x: textNode.x + effectiveHalignShift + xStartOffset,
-        y: textNode.y + verticalShift + bounds.yTop,
-        width: xSelectionWidth,
-        height: bounds.lh,
-        lineHeight: bounds.lh,
-      });
-    }
-
-    // Surviving fragment before selection on this line
-    if (intersectStart > lineStart && xStartOffset > 0) {
-      survivingFragments.push({
-        start: lineStart,
-        end: intersectStart,
-        x: textNode.x + effectiveHalignShift,
-        y: textNode.y + verticalShift + bounds.yTop,
-        width: xStartOffset,
-        height: bounds.lh,
-      });
-    }
-
-    // Surviving fragment after selection on this line.
-    // Compute x from the right side to avoid trim-mismatch when selection
-    // ends on whitespace (xSelectionWidth trims trailing ws, causing drift).
-    if (intersectEnd < lineEnd) {
-      const postFragWidth = measureCleanRangeWidth(textNode, intersectEnd, lineEnd);
-      if (postFragWidth > 0) {
-        const postX = textNode.x + effectiveHalignShift + (effectiveLineWidth - postFragWidth);
-        survivingFragments.push({
-          start: intersectEnd,
-          end: lineEnd,
-          x: postX,
-          y: textNode.y + verticalShift + bounds.yTop,
-          width: postFragWidth,
-          height: bounds.lh,
-        });
-      }
-    }
-  }
-
-  return { redactionBoxes, survivingFragments };
+export interface UnaffectedLineRun {
+  start: number;
+  end: number;
+  x: number;
+  y: number;
 }
 
 export function getMultiPartialRedactionLayout(
   textNode: TextNode,
   ranges: Array<{ start: number; end: number }>
-): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[] } {
-  const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[] };
+): { redactionBoxes: BoundingBox[]; survivingFragments: TextFragment[]; unaffectedLineRuns: UnaffectedLineRun[] } {
+  const empty = { redactionBoxes: [] as BoundingBox[], survivingFragments: [] as TextFragment[], unaffectedLineRuns: [] as UnaffectedLineRun[] };
   const fullText = textNode.characters;
   if (!fullText || fullText.length === 0) return empty;
   if (!textNode.parent) return empty;
@@ -787,19 +720,68 @@ export function getMultiPartialRedactionLayout(
   if (merged.length === 0) return empty;
 
   const lineStarts = getLineStarts(textNode);
-  const { bounds: lineYBounds, verticalShift } = getLineYBounds(textNode, lineStarts);
+
+  // Pass 1: determine which lines we actually need bounds for.
+  // Required = affected lines + first line of each unaffected run.
+  const requiredLines = new Set<number>();
+  let inRun = false;
+  for (let l = 0; l < lineStarts.length - 1; l++) {
+    const lineStart = lineStarts[l];
+    const lineEnd = lineStarts[l + 1];
+    if (lineStart >= lineEnd) continue;
+    const hasOverlap = merged.some((r) => Math.max(r.start, lineStart) < Math.min(r.end, lineEnd));
+    if (hasOverlap) {
+      requiredLines.add(l);
+      inRun = false;
+    } else if (!inRun) {
+      requiredLines.add(l);
+      inRun = true;
+    }
+  }
+
+  const { bounds: lineYBounds, verticalShift } = getLineYBounds(textNode, lineStarts, requiredLines);
   const halign = textNode.textAlignHorizontal;
 
   const redactionBoxes: BoundingBox[] = [];
   const survivingFragments: TextFragment[] = [];
+  const unaffectedLineRuns: UnaffectedLineRun[] = [];
+
+  let runStartLine: number | null = null;
+  const flushRun = (endLineExclusive: number) => {
+    if (runStartLine === null) return;
+    const startL = runStartLine;
+    const startChar = lineStarts[startL];
+    const endChar = lineStarts[endLineExclusive];
+    const boundsForStart = lineYBounds[startL];
+    if (boundsForStart) {
+      unaffectedLineRuns.push({
+        start: startChar,
+        end: endChar,
+        x: textNode.x,
+        y: textNode.y + verticalShift + boundsForStart.yTop,
+      });
+    }
+    runStartLine = null;
+  };
 
   for (let l = 0; l < lineStarts.length - 1; l++) {
     const lineStart = lineStarts[l];
     const lineEnd = lineStarts[l + 1];
     if (lineStart >= lineEnd) continue;
-    if (l >= lineYBounds.length) continue;
 
-    const bounds = lineYBounds[l];
+    const lineRanges = merged
+      .map((r) => ({ start: Math.max(r.start, lineStart), end: Math.min(r.end, lineEnd) }))
+      .filter((r) => r.start < r.end);
+
+    if (lineRanges.length === 0) {
+      if (runStartLine === null) runStartLine = l;
+      continue;
+    }
+
+    // Affected line: close any open unaffected run first.
+    flushRun(l);
+
+    const bounds = lineYBounds[l]!;
     const isLastLineOfParagraph = (l === lineStarts.length - 2) || (fullText[lineEnd - 1] === '\n');
     const lineWidth = measureCleanRangeWidth(textNode, lineStart, lineEnd);
 
@@ -807,14 +789,10 @@ export function getMultiPartialRedactionLayout(
     if (halign === 'CENTER') halignShift = (textNode.width - lineWidth) / 2;
     else if (halign === 'RIGHT') halignShift = textNode.width - lineWidth;
 
-    const lineRanges = merged
-      .map((r) => ({ start: Math.max(r.start, lineStart), end: Math.min(r.end, lineEnd) }))
-      .filter((r) => r.start < r.end);
-
     let effectiveLineWidth = lineWidth;
     let effectiveHalignShift = halignShift;
     let spaceSlack = 0;
-    if (halign === 'JUSTIFIED' && !isLastLineOfParagraph && lineRanges.length > 0) {
+    if (halign === 'JUSTIFIED' && !isLastLineOfParagraph) {
       const slack = textNode.width - lineWidth;
       if (slack > 0) {
         const fullLineText = fullText.substring(lineStart, lineEnd).replace(/[ \u00A0]+$/, '');
@@ -842,18 +820,6 @@ export function getMultiPartialRedactionLayout(
 
     const y = textNode.y + verticalShift + bounds.yTop;
     const baseX = textNode.x + effectiveHalignShift;
-
-    if (lineRanges.length === 0) {
-      survivingFragments.push({
-        start: lineStart,
-        end: lineEnd,
-        x: textNode.x + halignShift,
-        y,
-        width: lineWidth,
-        height: bounds.lh,
-      });
-      continue;
-    }
 
     let cursor = lineStart;
     for (const r of lineRanges) {
@@ -903,7 +869,10 @@ export function getMultiPartialRedactionLayout(
     }
   }
 
-  return { redactionBoxes, survivingFragments };
+  // Close any trailing unaffected run.
+  flushRun(lineStarts.length - 1);
+
+  return { redactionBoxes, survivingFragments, unaffectedLineRuns };
 }
 
 export function getTextNodes(selection: readonly SceneNode[]): TextNode[] {
