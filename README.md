@@ -21,23 +21,37 @@ A premium Figma plugin for applying professional-grade redactions to text nodes.
   - **Figma-Native Dark Mode**: Seamlessly integrates with your Figma workspace.
   - **Responsive Layout**: UI adapts gracefully to expanded control panels.
   - **Precise Geometry**: Perfect placement for multiline text and characters with descenders (y, g, p, etc.).
+- **Auto-Redaction with Custom Rules**:
+  - Built-in detectors for PII, secrets, financial, contact, and network data (see `plugin/utils/detectors.ts`).
+  - User-defined rules via the **Auto** tab → **Custom Rules** → **Manage**.
+  - 5 match modes: Any-of, Single regex, Exact word, Contains text, Starts with.
+  - Category + confidence tiers: `≥0.9` auto-checked, `0.6–0.89` shown, `<0.6` hidden.
+  - Live test box, JSON export/import, per-rule enable toggle.
+  - Full beginner guide: [CUSTOM_RULES.md](CUSTOM_RULES.md).
 
 ## Project Structure
 
 ```
 .
 ├── Research/                  # Research and reference materials
+├── graphify-out/              # Knowledge graph (GRAPH_REPORT.md, graph.html) — use for fast code nav
 ├── plugin/                    # Main plugin implementation
 │   ├── manifest.json         # Plugin configuration
 │   ├── package.json          # Dependencies and build scripts
-│   ├── code.ts               # Core plugin logic
-│   ├── ui.html               # Premium Dark Mode UI
-│   ├── utils/                
+│   ├── code.ts               # Core plugin logic + onmessage dispatcher (god node)
+│   ├── ui.html               # Premium Dark Mode UI (bundled via build_ui.js)
+│   ├── utils/
 │   │   ├── presets.ts        # Redaction preset configurations
-│   │   └── redaction.ts      # Geometry and redaction logic
+│   │   ├── redaction.ts      # Geometry + layout engine (paragraph-isolated binary search)
+│   │   ├── detectors.ts      # BUILTIN_DETECTORS catalog
+│   │   ├── autoScan.ts       # runAutoScan — text node traversal + detector dispatch
+│   │   └── rulePacks.ts      # User rule compile + persistence
+├── CUSTOM_RULES.md            # Beginner guide for user-defined Auto-Redaction rules
 ├── .TODO                      # Development roadmap
 └── Release_Guide.md           # Instructions for publishing
 ```
+
+> Code map: `graphify-out/GRAPH_REPORT.md` lists god nodes, communities, and cross-community bridges. Open `graphify-out/graph.html` for an interactive view. Key hubs: **Redaction Core Semantics**, **AutoScan + Rule Engine**, **Detector Catalog**.
 
 ## Quick Start
 
@@ -68,5 +82,8 @@ This section is under construction.
 
 ## Documentation
 
-- [Release_Guide.md](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/Release_Guide.md) - Publishing requirements and checklist.
-- [Research/](file:///c:/Users/plagi/Desktop/Redaction%20Master%20Figma%20Plugin/Research/) - Reference materials and initial studies.
+- [CUSTOM_RULES.md](CUSTOM_RULES.md) — Beginner guide to custom Auto-Redaction rules (regex crash course, 4 worked examples, JSON shape, troubleshooting).
+- [Release_Guide.md](Release_Guide.md) — Publishing requirements and checklist.
+- [graphify-out/GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) — Code knowledge graph: 140 nodes, 17 communities, god-node index.
+- [graphify-out/graph.html](graphify-out/graph.html) — Interactive graph viewer.
+- [Research/](Research/) — Reference materials and initial studies.
