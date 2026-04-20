@@ -421,10 +421,8 @@
       let breakPoints = [];
       let lastB = para.start;
       for (const b of spaces) {
-        if (b - lastB > 15) {
-          for (let j = lastB + 1; j < b; j++)
-            breakPoints.push(j);
-        }
+        for (let j = lastB + 1; j < b; j++)
+          breakPoints.push(j);
         breakPoints.push(b);
         lastB = b;
       }

@@ -288,9 +288,9 @@ function getLineStarts(textNode: TextNode): number[] {
     let breakPoints: number[] = [];
     let lastB = para.start;
     for (const b of spaces) {
-      if (b - lastB > 15) {
-        for (let j = lastB + 1; j < b; j++) breakPoints.push(j);
-      }
+      // Always emit char-level breakpoints so narrow nodes / big fonts where
+      // a word wraps across multiple visual lines can be segmented correctly.
+      for (let j = lastB + 1; j < b; j++) breakPoints.push(j);
       breakPoints.push(b);
       lastB = b;
     }
