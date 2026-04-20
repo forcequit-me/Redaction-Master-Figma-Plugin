@@ -1,36 +1,6 @@
-### Thorough Testing
-
+### Thorough Testing with @master_test.md
 
 ### Figure out how to let tom test on his own machine
-
-
-### Tests to run
-     1. cd plugin && npm run build
-     2. Load plugin in Figma dev mode
-     3. Test matrix from handoff QA checklist:
-       - Partial true redaction: middle word, first word, last word, multi-line selection
-       - Full-node true redaction still works
-       - Non-true redaction still works
-       - Geometric + organic shapes, stroke options, corner radius
-       - Mixed-font text node (no font-loading error)
-       - Copy/paste from result doesn't reveal redacted text
-       - Surviving text = text nodes, not vectors
-     4. Mixed-font single-line whole-node redact → 1 box
-     5. Partial redaction where selection ends on space → no horizontal drift on post-fragment
-
-
-### Auto Redaction
-  1. Auto tab → "Custom Rules" section → Manage button → panel opens
-  2. Fill Name + Pattern + pick Mode (Regex/Exact/Contains/StartsWith) + Category + Confidence                       3. Test button runs pattern vs sample text (sanity check before adding)
-  4. Add rule → persists to clientStorage, appears in list with enable/disable + delete
-  5. Export → JSON copied to clipboard; Import → prompt paste
-
-  For your doc test, add:
-  - Name: Project Code, Mode: Regex, Pattern: PRJ-\d+, Category: custom, Conf: 0.9
-  - Name: Password field, Mode: Regex, Pattern: password[:\s]+\S+, Flags: i, Category: secret, Conf: 0.8
-
-  Reload plugin in Figma, re-scan.
-
 
 ### Optimize UI/Final Tweaks
    Widen UI for custom rules + auto scan (Maybe wider UI overall to fit everything better)
@@ -47,6 +17,6 @@
 ### Thorough Testing
 
 
-### Update README.md and include info from CUSTOM_RULES.md
+### Merge Readme.md and CUSTOM_RULES.md the smaller one together and focus on making the whole thing more user oriented, will most likely be using this as the description for the figma plugin on the figma community page for the plugin.
 
 
