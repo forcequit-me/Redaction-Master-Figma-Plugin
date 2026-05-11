@@ -2,7 +2,19 @@
 
 ### Thorough Testing with @master_test.md
 
-### Figure out how to let tom test on his own machine
+### UI with Tom
+   -Manual/Auto buttons text larger
+   -Move "Core Behavior" down a bit with buttons above it the highlight is too close to the title
+   -Manual/Auto button single button slide toggle highlights active as blue or grey (Inactive as grey, hover as blue, active as bright blue), when clicked button slides over. Remove current highlight on active its ugly.
+   -same button style for true redaction / false redaction + rename to Destructive / Safe Redaction
+   -Auto Menu first checkboxes toggle highlight buttons red try 2 columns so no scroll for section (Detectors section)
+   -same thing for top of custom rules section maybe slightly different red
+   -custom rules minor tweaks text boldness for setting labels
+   -Add Rule Export and Import buttons should be on 2 lines instead of 1 Add rule on top
+   -2 rows results buttons etc spelled out confidence
+   -scan results clean up text, option to click result to see full details
+   -Manual Page True Redaction button should be red toggle button
+
 
 ### Optimize UI/Final Tweaks - Check UI_Plan.md
    Widen UI for custom rules + auto scan (Maybe wider UI overall to fit everything better)
