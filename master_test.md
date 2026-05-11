@@ -10,26 +10,15 @@ Plain-English test scenarios covering every feature plus edge cases the plugin m
 
 ---
 
-## 0. Build + Install Smoke (S-##)
-
-- [ ] PASS  [ ] FAIL  **S-01** — `npm install` in `plugin/` completes with no errors.
-- [ ] PASS  [ ] FAIL  **S-02** — `npm run build` produces `plugin/dist/code.js` and `plugin/ui.html`.
-- [ ] PASS  [ ] FAIL  **S-03** — Figma desktop → `Plugins → Development → Import plugin from manifest…` → select `plugin/manifest.json` → plugin appears in Development list.
-- [ ] PASS  [ ] FAIL  **S-04** — Run plugin → UI window opens at 300×500, shows **Manual** and **Auto** tabs.
-- [ ] PASS  [ ] FAIL  **S-05** — Close plugin via X / Close → no orphan process, re-opens cleanly.
-- [ ] PASS  [ ] FAIL  **S-06** — Console shows no red errors when plugin first opens.
-
----
-
 ## 1. Selection Feedback (F-##)
 
-- [ ] PASS  [ ] FAIL  **F-01** — Open plugin with nothing selected → info bar says "No selection. Select text nodes to redact." Redact button disabled.
-- [ ] PASS  [ ] FAIL  **F-02** — Select a non-text node (rectangle) → info says "No text nodes selected." Redact disabled.
-- [ ] PASS  [ ] FAIL  **F-03** — Select one text node → info shows "1 text node(s) selected (N characters)." Redact enabled.
-- [ ] PASS  [ ] FAIL  **F-04** — Select 5 text nodes → count + total char count accurate.
-- [ ] PASS  [ ] FAIL  **F-05** — Select a frame containing 3 nested text nodes → reports 3 text nodes.
-- [ ] PASS  [ ] FAIL  **F-06** — Select a text node then deselect → UI updates live without re-opening plugin.
-- [ ] PASS  [ ] FAIL  **F-07** — Switch pages while plugin open → selection info updates.
+- [X] PASS  [ ] FAIL  **F-01** — Open plugin with nothing selected → info bar says "No selection. Select text nodes to redact." Redact button disabled.
+- [X] PASS  [ ] FAIL  **F-02** — Select a non-text node (rectangle) → info says "No text nodes selected." Redact disabled.
+- [X] PASS  [ ] FAIL  **F-03** — Select one text node → info shows "1 text node(s) selected (N characters)." Redact enabled.
+- [X] PASS  [ ] FAIL  **F-04** — Select 5 text nodes → count + total char count accurate.
+- [X] PASS  [ ] FAIL  **F-05** — Select a frame containing 3 nested text nodes → reports 3 text nodes.
+- [X] PASS  [ ] FAIL  **F-06** — Select a text node then deselect → UI updates live without re-opening plugin.
+- [X] PASS  [ ] FAIL  **F-07** — Switch pages while plugin open → selection info updates.
 
 ---
 
@@ -37,14 +26,15 @@ Plain-English test scenarios covering every feature plus edge cases the plugin m
 
 Default preset (PDF Black Bar) unless stated.
 
-- [ ] PASS  [ ] FAIL  **M-01** — Select one single-line text node → click Redact → black bar covers the text.
-- [ ] PASS  [ ] FAIL  **M-02** — Select multi-line text node (3+ lines) → one bar per line, aligned to each line's baseline.
-- [ ] PASS  [ ] FAIL  **M-03** — Multi-line text with descenders (g, y, p, j, q) → bars cover descenders.
-- [ ] PASS  [ ] FAIL  **M-04** — Select 5 text nodes at once → all 5 redacted in one action.
-- [ ] PASS  [ ] FAIL  **M-05** — Mixed selection (text + shape + frame) → only text nodes redacted; shapes untouched.
-- [ ] PASS  [ ] FAIL  **M-06** — Redact same text twice → second pass stacks on top (does not crash).
-- [ ] PASS  [ ] FAIL  **M-07** — Undo (Ctrl/Cmd+Z) after redact → redaction shapes removed, original text restored.
-- [ ] PASS  [ ] FAIL  **M-08** — Redo → redaction re-applied.
+- [X] PASS  [ ] FAIL  **M-01** — Select one single-line text node → click Redact → black bar covers the text.
+- [X] PASS  [ ] FAIL  **M-02** — Select multi-line text node (3+ lines) → one bar per line, aligned to each line's baseline.
+- [X] PASS  [ ] FAIL  **M-03** — Multi-line text with descenders (g, y, p, j, q) → bars cover descenders.
+- [X] PASS  [ ] FAIL  **M-04** — Select 5 text nodes at once → all 5 redacted in one action.
+- [X] PASS  [ ] FAIL  **M-05** — Mixed selection (text + shape + frame) → only text nodes redacted; shapes untouched.
+- [X] PASS  [ ] FAIL  **M-06** — Redact same text twice → second pass stacks on top (does not crash).
+- [X] PASS  [ ] FAIL  **M-07** — Undo (Ctrl/Cmd+Z) after redact → redaction shapes removed, original text restored.
+- [X] PASS  [ ] FAIL  **M-08** — Redo → redaction re-applied.
+- [X] PASS  [X] FAIL **M-09** — Found inconsistent wrapping behavior seems like it depends how far something is wrapped for it to either pass or fail especially if a line is wrapping a space or not I had a slightly wider wrap and a more narrow wrap and one passed one failed so it seems to fail on narrow wraps idk. See Wrapping Bugs @wrappingbugs.png (interesting because of P-07 test [passing]).
 
 ---
 
@@ -52,13 +42,13 @@ Default preset (PDF Black Bar) unless stated.
 
 Enter text-edit mode in Figma and select a character range, then click Redact.
 
-- [ ] PASS  [ ] FAIL  **P-01** — Select middle of a single-line word ("he**llo** world") → only that slice covered.
-- [ ] PASS  [ ] FAIL  **P-02** — Select from char 0 to mid-line → redaction starts at line origin.
-- [ ] PASS  [ ] FAIL  **P-03** — Selection spans two lines → both lines get their correct sub-ranges covered.
-- [ ] PASS  [ ] FAIL  **P-04** — Selection spans three+ lines → full middle lines fully covered, partial head/tail lines correctly sliced.
-- [ ] PASS  [ ] FAIL  **P-05** — Zero-width selection (caret only) → nothing redacted, no crash.
-- [ ] PASS  [ ] FAIL  **P-06** — Select all characters (Ctrl+A) → falls back to full-node redaction.
-- [ ] PASS  [ ] FAIL  **P-07** — Select across a line-wrap → slicing respects visual wrap, not just char indices.
+- [X] PASS  [ ] FAIL  **P-01** — Select middle of a single-line word ("he**llo** world") → only that slice covered.
+- [X] PASS  [ ] FAIL  **P-02** — Select from char 0 to mid-line → redaction starts at line origin.
+- [X] PASS  [ ] FAIL  **P-03** — Selection spans two lines → both lines get their correct sub-ranges covered.
+- [X] PASS  [ ] FAIL  **P-04** — Selection spans three+ lines → full middle lines fully covered, partial head/tail lines correctly sliced.
+- [X] PASS  [ ] FAIL  **P-05** — Zero-width selection (caret only) → nothing redacted, no crash.
+- [X] PASS  [ ] FAIL  **P-06** — Select all characters (Ctrl+A) → falls back to full-node redaction.
+- [X] PASS  [X] FAIL  **P-07** — Select across a line-wrap → slicing respects visual wrap, not just char indices. seems like if I nudge one pixel to the left on the bounding box it doesnt work but if I go a lot further than that it does which is weird. Its like there's a specific threshhold it has to cross for it to work which might involve spaces.
 
 ---
 
@@ -66,45 +56,45 @@ Enter text-edit mode in Figma and select a character range, then click Redact.
 
 Toggle **True Redaction** ON before clicking Redact.
 
-- [ ] PASS  [ ] FAIL  **T-01** — Single-line, whole-node true redaction → original text gone; single flattened vector named "True Redaction".
-- [ ] PASS  [ ] FAIL  **T-02** — Multi-line, whole-node true redaction → one union'd flattened vector across all lines.
-- [ ] PASS  [ ] FAIL  **T-03** — Copy/export the result → no text layer present (cannot be copied back to text).
-- [ ] PASS  [ ] FAIL  **T-04** — Partial true redaction (middle of line) → surviving head/tail fragments remain editable text; redacted slice is flattened vector.
-- [ ] PASS  [ ] FAIL  **T-05** — Partial true redaction spanning multiple lines → unaffected middle lines preserved as one editable block (width = original).
-- [ ] PASS  [ ] FAIL  **T-06** — Partial true redaction at start of line (0→N) → no surviving head fragment leftover.
-- [ ] PASS  [ ] FAIL  **T-07** — Partial true redaction at end of line (N→end) → no surviving tail fragment.
-- [ ] PASS  [ ] FAIL  **T-08** — Multiple disjoint partial ranges on one node (via Auto tab approval) → handled in single destructive pass, no stale-index crashes.
-- [ ] PASS  [ ] FAIL  **T-09** — Undo true redaction → original text node fully restored, fragments removed.
-- [ ] PASS  [ ] FAIL  **T-10** — Group name of output is "True Redaction" when multiple items; otherwise node name is "True Redaction".
+- [X] PASS  [ ] FAIL  **T-01** — Single-line, whole-node true redaction → original text gone; single flattened vector named "True Redaction".
+- [X] PASS  [ ] FAIL  **T-02** — Multi-line, whole-node true redaction → one union'd flattened vector across all lines.
+- [X] PASS  [ ] FAIL  **T-03** — Copy/export the result → no text layer present (cannot be copied back to text).
+- [X] PASS  [ ] FAIL  **T-04** — Partial true redaction (middle of line) → surviving head/tail fragments remain editable text; redacted slice is flattened vector.
+- [X] PASS  [ ] FAIL  **T-05** — Partial true redaction spanning multiple lines → unaffected middle lines preserved as one editable block (width = original).
+- [ ] PASS  [X] FAIL  **T-06** — Partial true redaction at start of line (0→N) → no surviving head fragment leftover. RESULT: DELETES ENTIRE TEXT NODE 100% FAILED. Solution? Maybe dont apply the redaction unless it covers at least one character?
+- [ ] PASS  [X] FAIL  **T-07** — Partial true redaction at end of line (N→end) → no surviving tail fragment. RESULT: DELETES ENTIRE TEXT NODE 100% FAILED. Solution? Maybe dont apply the redaction unless it covers at least one character?
+- [X] PASS  [ ] FAIL  **T-08** — Multiple disjoint partial ranges on one node (via Auto tab approval) → handled in single destructive pass, no stale-index crashes.
+- [X] PASS  [ ] FAIL  **T-09** — Undo true redaction → original text node fully restored, fragments removed.
+- [X] PASS  [ ] FAIL  **T-10** — Group name of output is "True Redaction" when multiple items; otherwise node name is "True Redaction".
 
 ---
 
 ## 5. Shape Types & Brushes (B-##)
 
 ### Geometric
-- [ ] PASS  [ ] FAIL  **B-01** — Geometric mode → redaction shape is a rectangle.
-- [ ] PASS  [ ] FAIL  **B-02** — Corner radius slider 0–50 → rectangle corners round smoothly.
-- [ ] PASS  [ ] FAIL  **B-03** — Padding positive (+10) → bar extends past text bounds.
-- [ ] PASS  [ ] FAIL  **B-04** — Padding negative (−5) → bar sits inside text bounds.
+- [X] PASS  [ ] FAIL  **B-01** — Geometric mode → redaction shape is a rectangle.
+- [X] PASS  [ ] FAIL  **B-02** — Corner radius slider 0–50 → rectangle corners round smoothly.
+- [X] PASS  [ ] FAIL  **B-03** — Padding positive (+10) → bar extends past text bounds.
+- [X] PASS  [ ] FAIL  **B-04** — Padding negative (−5) → bar sits inside text bounds.
 
 ### Organic brushes
-- [ ] PASS  [ ] FAIL  **B-05** — Switch to Organic → brush picker opens, shows all brushes (biopic, blockbuster, bubblegum, do-wop, drone, epic, grindhouse, hardboiled, heist, honky-tonk, melodrama, new-wave, noir, oil, propaganda, rom-com, screamo, screwball, shoegaze, slasher, …).
-- [ ] PASS  [ ] FAIL  **B-06** — Click each brush → preview updates; redaction uses that brush SVG.
-- [ ] PASS  [ ] FAIL  **B-07** — Toggle Angled variant → result visibly uses the angled asset.
-- [ ] PASS  [ ] FAIL  **B-08** — Brushes on multi-line → one stroke per line, not one squashed across all lines.
-- [ ] PASS  [ ] FAIL  **B-09** — Randomness 0 → identical strokes; higher → varied offset/rotation.
-- [ ] PASS  [ ] FAIL  **B-10** — Chaos low (~10) vs high (~90) → high = more extreme variation, low = tight.
-- [ ] PASS  [ ] FAIL  **B-11** — Brush on very short text (1–2 chars) → stroke still renders (not zero-width).
+- [X] PASS  [ ] FAIL  **B-05** — Switch to Organic → brush picker opens, shows all brushes (biopic, blockbuster, bubblegum, do-wop, drone, epic, grindhouse, hardboiled, heist, honky-tonk, melodrama, new-wave, noir, oil, propaganda, rom-com, screamo, screwball, shoegaze, slasher, …).
+- [X] PASS  [ ] FAIL  **B-06** — Click each brush → preview updates; redaction uses that brush SVG.
+- [X] PASS  [ ] FAIL  **B-07** — Toggle Angled variant → result visibly uses the angled asset.
+- [X] PASS  [ ] FAIL  **B-08** — Brushes on multi-line → one stroke per line, not one squashed across all lines.
+- [X] PASS  [ ] FAIL  **B-09** — Randomness 0 → identical strokes; higher → varied offset/rotation.
+- [X] PASS  [ ] FAIL  **B-10** — Chaos low (~10) vs high (~90) → high = more extreme variation, low = tight.
+- [X] PASS  [ ] FAIL  **B-11** — Brush on very short text (1–2 chars) → stroke still renders (not zero-width).
 
 ---
 
 ## 6. Appearance Controls (A-##)
 
-- [ ] PASS  [ ] FAIL  **A-01** — Color picker (iro.js wheel) → pick red → bar red.
-- [ ] PASS  [ ] FAIL  **A-02** — Hex input → paste `#00FF00` → color updates.
-- [ ] PASS  [ ] FAIL  **A-03** — Opacity 100 / 50 / 0 → fill opacity matches; at 0 bar invisible but still present.
-- [ ] PASS  [ ] FAIL  **A-04** — Placement Over vs Under → Under puts shape behind text z-order; Over puts in front.
-- [ ] PASS  [ ] FAIL  **A-05** — Theme follows Figma dark/light mode changes live.
+- [X] PASS  [ ] FAIL  **A-01** — Color picker (iro.js wheel) → pick red → bar red.
+- [X] PASS  [ ] FAIL  **A-02** — Hex input → paste `#00FF00` → color updates.
+- [X] PASS  [ ] FAIL  **A-03** — Opacity 100 / 50 / 0 → fill opacity matches; at 0 bar invisible but still present.
+- [X] PASS  [ ] FAIL  **A-04** — Placement Over vs Under → Under puts shape behind text z-order; Over puts in front.
+- [ ] PASS  [X] FAIL  **A-05** — Theme follows Figma dark/light mode changes live.
 
 ---
 
@@ -112,15 +102,15 @@ Toggle **True Redaction** ON before clicking Redact.
 
 Enable the Stroke toggle first.
 
-- [ ] PASS  [ ] FAIL  **K-01** — Enable stroke, pick color → bar has colored outline.
-- [ ] PASS  [ ] FAIL  **K-02** — Stroke width 0 → no visible stroke even with toggle on. Width 20 → thick stroke.
-- [ ] PASS  [ ] FAIL  **K-03** — Alignment Inside / Center / Outside → visible difference, matches Figma's stroke alignment.
-- [ ] PASS  [ ] FAIL  **K-04** — Join type Miter / Bevel / Round → corner style visibly changes.
-- [ ] PASS  [ ] FAIL  **K-05** — Cap type on dashed strokes → dash ends render correctly (None / Round / Square / Arrow variants).
-- [ ] PASS  [ ] FAIL  **K-06** — Dash pattern `10, 5` → dashed. Pattern `5, 5, 1, 5` → complex dash.
-- [ ] PASS  [ ] FAIL  **K-07** — Invalid dash pattern (`abc`) → stroke still renders, no crash.
-- [ ] PASS  [ ] FAIL  **K-08** — Stroke opacity 50% → outline semi-transparent.
-- [ ] PASS  [ ] FAIL  **K-09** — Disable stroke toggle → outline removed, fill remains.
+- [X] PASS  [ ] FAIL  **K-01** — Enable stroke, pick color → bar has colored outline.
+- [ ] PASS  [X] FAIL  **K-02** — Stroke width 0 → no visible stroke even with toggle on. Width 20 → thick stroke. FAIL STROKE CANNOT BE 0 But stroke can be disabled at least.
+- [X] PASS  [ ] FAIL  **K-03** — Alignment Inside / Center / Outside → visible difference, matches Figma's stroke alignment.
+- [X] PASS  [ ] FAIL  **K-04** — Join type Miter / Bevel / Round → corner style visibly changes.
+- [X] PASS  [ ] FAIL  **K-05** — Cap type on dashed strokes → dash ends render correctly (None / Round / Square / Arrow variants).
+- [X] PASS  [ ] FAIL  **K-06** — Dash pattern `10, 5` → dashed. Pattern `5, 5, 1, 5` → complex dash.
+- [X] PASS  [ ] FAIL  **K-07** — Invalid dash pattern (`abc`) → stroke still renders, no crash.
+- [X] PASS  [ ] FAIL  **K-08** — Stroke opacity 50% → outline semi-transparent.
+- [X] PASS  [ ] FAIL  **K-09** — Disable stroke toggle → outline removed, fill remains.
 
 ---
 
@@ -278,18 +268,3 @@ From `.TODO` and past bugfixes.
 - [ ] PASS  [ ] FAIL  **W-04** — Partial Text Selection True Redaction (see screenshot in repo): selection in middle of line, true redaction — head/tail fragments land in correct positions.
 - [ ] PASS  [ ] FAIL  **W-05** — Topological Paragraph Isolation: multi-paragraph node with partial range in one paragraph only — other paragraphs unaffected.
 
----
-
-## Reporting template
-
-For each failing test, paste into an issue or shared doc:
-
-```
-Test ID:
-Expected:
-Actual:
-Console errors:
-Figma file link / screenshot:
-Plugin build commit: (git rev-parse --short HEAD)
-OS / Figma version:
-```

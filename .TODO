@@ -1,6 +1,7 @@
 ### Codex Code Review with graphify / graphify report
 
 ### Thorough Testing with @master_test.md
+   -cant delete custom colors in palletes or edit them so if you fill them all up you cant edit or remove. maybe if we can double click on them it opens the pallete editer and there is a update/save button and a clear button. similar to how we have the buttons to save them in the first place at the bottom of the color picker.
 
 ### UI with Tom
    -Manual/Auto buttons text larger
